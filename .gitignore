@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual Environments
+venv/
+.venv/
+env/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# ML Models
+models/*.pkl
+models/*.joblib
+
+# Processed Data
+data/processed/*
+
+# Raw Datasets
+data/raw/*.csv
+
+# Streamlit
+.streamlit/secrets.toml
+
+# Logs
+*.log
+
+# Build
+dist/
+build/
+
+# Environment Variables
+.env

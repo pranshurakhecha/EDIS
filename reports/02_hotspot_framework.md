@@ -1,0 +1,77 @@
+# Hotspot Framework
+
+## Purpose
+
+Define how EDIS identifies, ranks, and prioritizes enforcement hotspots.
+
+---
+
+## What Is A Hotspot?
+
+A hotspot is a geographic area exhibiting recurring parking-related violations that require enforcement intervention.
+
+---
+
+## Why Hotspots Matter
+
+Traffic authorities have limited resources.
+
+Hotspots help prioritize:
+
+- Officer deployment
+- Tow truck allocation
+- Mobile enforcement units
+
+---
+
+## Risk Dimensions
+
+### Violation Frequency
+
+How often violations occur.
+
+### Recurrence
+
+How consistently violations reappear.
+
+### Vehicle Impact
+
+Impact based on vehicle composition.
+
+### Spatial Importance
+
+Importance of the affected area.
+
+### Enforcement Load
+
+Burden on the responsible police station.
+
+---
+
+## Risk Categories
+
+Low
+
+Medium
+
+High
+
+Critical
+
+---
+
+## Future Extensions
+
+- Congestion Impact
+- Event Awareness
+- Real-Time Traffic Signals
+- Dynamic Resource Allocation
+
+## Initial Risk Score
+
+Risk Score =
+40% Violation Frequency
+
+- 30% Recurrence
+- 20% Vehicle Impact
+- 10% Police Station Load

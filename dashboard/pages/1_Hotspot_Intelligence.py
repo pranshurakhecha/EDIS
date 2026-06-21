@@ -32,7 +32,7 @@ page_header(
 
 if not df.empty:
     # Sidebar Filters
-    st.sidebar.markdown("<h3 style='font-size: 13px; font-weight: 600; color: #475569; letter-spacing: 0.05em; text-transform: uppercase;'>OPERATIONAL FILTERS</h3>", unsafe_allow_html=True)
+    st.sidebar.markdown("<h3 style='font-size: 13px; font-weight: 600; color: #475569; letter-spacing: 0.05em; text-transform: uppercase;'>Operational Filters</h3>", unsafe_allow_html=True)
     
     # Priority Filter
     priorities = ["All", "P1 (Critical)", "P2 (High)", "P3 (Medium)", "P4 (Low)"]

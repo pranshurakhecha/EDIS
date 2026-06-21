@@ -70,7 +70,7 @@ if not df.empty:
     # ----------------- MAIN LAYOUT -----------------
     
     # Sidebar filters
-    st.sidebar.markdown("<h3 style='font-size: 13px; font-weight: 600; color: #475569; letter-spacing: 0.05em; text-transform: uppercase;'>ALLOCATION OPTIONS</h3>", unsafe_allow_html=True)
+    st.sidebar.markdown("<h3 style='font-size: 13px; font-weight: 600; color: #475569; letter-spacing: 0.05em; text-transform: uppercase;'>Allocation Options</h3>", unsafe_allow_html=True)
     status_filter = st.sidebar.selectbox("Filter by Status", ["All", "ALLOCATED", "ESCALATION_REQUIRED"])
     
     # Apply filter

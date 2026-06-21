@@ -143,7 +143,7 @@ else:
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid #F1F5F9; padding-bottom: 12px;">
                     <div>
                         <span style="font-size: 11px; font-weight: 700; color: #64748B; letter-spacing: 0.05em; text-transform: uppercase;">Assessment Pipeline Status</span>
-                        <h3 style="margin: 4px 0 0 0; font-size: 20px; font-weight: 700; color: #0F172A;">Operational Briefing generated</h3>
+                        <h3 style="margin: 4px 0 0 0; font-size: 20px; font-weight: 700; color: #0F172A;">Operational Briefing Generated</h3>
                     </div>
                     <div style="display: flex; gap: 10px;">
                         {status_badge(f"Severity: {sev}", sev_type)}
@@ -227,7 +227,7 @@ else:
                                     <td style="padding: 8px 0; text-align: right; font-weight: 700; color: #C62828;">{results['escalation_risk']:.4f}</td>
                                 </tr>
                                 <tr style="border-bottom: 1px solid #F1F5F9;">
-                                    <td style="padding: 8px 0; color: #64748B; font-weight: 500;">Surrounding Station Load level</td>
+                                    <td style="padding: 8px 0; color: #64748B; font-weight: 500;">Surrounding Station Load Level</td>
                                     <td style="padding: 8px 0; text-align: right; font-weight: 700; color: #0F172A;">
                                         {status_badge(results['resource_pressure'], load_type)}
                                     </td>

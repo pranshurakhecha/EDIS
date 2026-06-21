@@ -15,11 +15,19 @@ html, body, [class*="css"], .stApp {
 /* Hide default Streamlit visual elements to feel like custom software */
 #MainMenu {visibility: hidden;}
 footer {visibility: hidden;}
-header {visibility: hidden;}
 div[data-testid="stToolbar"] {visibility: hidden;}
 div[data-testid="stDecoration"] {display: none;}
 div[data-testid="stStatusWidget"] {display: none;}
 button[title="View source code"] {display: none;}
+
+/* Keep the header container transparent and ensure sidebar expand button is visible */
+header[data-testid="stHeader"] {
+    background-color: transparent !important;
+    height: 3rem !important;
+}
+header[data-testid="stHeader"] button[data-testid="stHeaderActionButton"] {
+    display: none !important;
+}
 
 /* Sidebar navigation styling */
 section[data-testid="stSidebar"] {

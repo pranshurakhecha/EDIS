@@ -53,7 +53,7 @@ if not df.empty:
     # ----------------- MAIN LAYOUT -----------------
     
     # Sidebar selector for deep-dive
-    st.sidebar.markdown("<h3 style='font-size: 13px; font-weight: 600; color: #475569; letter-spacing: 0.05em; text-transform: uppercase;'>STATION INSPECTION</h3>", unsafe_allow_html=True)
+    st.sidebar.markdown("<h3 style='font-size: 13px; font-weight: 600; color: #475569; letter-spacing: 0.05em; text-transform: uppercase;'>Station Inspection</h3>", unsafe_allow_html=True)
     station_names = sorted(list(df['police_station'].unique()))
     selected_station_name = st.sidebar.selectbox("Select Station for Deep-Dive View", station_names)
     

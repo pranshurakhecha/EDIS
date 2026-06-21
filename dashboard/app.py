@@ -2,6 +2,7 @@ import streamlit as st
 import pandas as pd
 import numpy as np
 import datetime
+import textwrap
 
 # Import styles and components
 from utils.styles import inject_styles, render_top_bar
@@ -52,20 +53,20 @@ page_header(
 )
 
 # 1. City Intelligence Briefing (DOMINATES the page)
-st.markdown(f"""
-<div class="edis-card" style="border-left: 4px solid #0F4C81; background-color: #FFFFFF; padding: 22px;">
-    <div style="font-weight: 700; font-size: 13px; text-transform: uppercase; color: #64748B; margin-bottom: 8px; letter-spacing: 0.05em; border-bottom: 1px solid #F1F5F9; padding-bottom: 6px;">
-        City Intelligence Briefing
+st.markdown(textwrap.dedent(f"""
+    <div class="edis-card" style="border-left: 4px solid #0F4C81; background-color: #FFFFFF; padding: 22px;">
+        <div style="font-weight: 700; font-size: 13px; text-transform: uppercase; color: #64748B; margin-bottom: 8px; letter-spacing: 0.05em; border-bottom: 1px solid #F1F5F9; padding-bottom: 6px;">
+            City Intelligence Briefing
+        </div>
+        <div style="font-size: 16px; color: #0F172A; line-height: 1.6; font-weight: 500;">
+            City operations are currently in a <b>Stable Patrol State</b>. General monitoring indicates a total of 
+            <b>{active_hotspots_count} active enforcement zones</b>. Priority attention must be directed to 
+            <b>{critical_hotspots_count} Critical Hotspots</b> under active escalation protocol. 
+            <b>{stations_under_pressure} of {total_stations} Police Stations</b> report overloading. 
+            Dynamic resource routing is actively shifting field force personnel to maintain coverage.
+        </div>
     </div>
-    <div style="font-size: 16px; color: #0F172A; line-height: 1.6; font-weight: 500;">
-        City operations are currently in a <b>Stable Patrol State</b>. General monitoring indicates a total of 
-        <b>{active_hotspots_count} active enforcement zones</b>. Priority attention must be directed to 
-        <b>{critical_hotspots_count} Critical Hotspots</b> under active escalation protocol. 
-        <b>{stations_under_pressure} of {total_stations} Police Stations</b> report overloading. 
-        Dynamic resource routing is actively shifting field force personnel to maintain coverage.
-    </div>
-</div>
-""", unsafe_allow_html=True)
+"""), unsafe_allow_html=True)
 
 # 2. Critical Operational Alerts
 if not allocation_df.empty:
@@ -73,24 +74,25 @@ if not allocation_df.empty:
     if not escalations.empty:
         alert_rows = ""
         for _, row in escalations.iterrows():
-            alert_rows += f"""
-            <div style="background-color: #FFEBEE; border: 1px solid #FFCDD2; border-left: 4px solid #C62828; border-radius: 4px; padding: 10px 14px; margin-bottom: 8px; font-size: 13px; display: flex; justify-content: space-between; align-items: center;">
-                <div>
-                    <span style="font-weight: 700; color: #C62828;">CRITICAL OVERLOAD:</span> 
-                    <b>{row['overloaded_station']}</b> requires <b>{row['required_officers']} Officers</b> / <b>{row['required_trucks']} Tows</b>. Local backups exhausted.
-                </div>
-                <span class="badge badge-critical" style="font-weight: 700;">ESCALATION REQUIRED</span>
-            </div>
-            """
+            # Use string literals without leading spaces to prevent code block parsing
+            alert_rows += (
+                f'<div style="background-color: #FFEBEE; border: 1px solid #FFCDD2; border-left: 4px solid #C62828; border-radius: 4px; padding: 10px 14px; margin-bottom: 8px; font-size: 13px; display: flex; justify-content: space-between; align-items: center;">'
+                f'<div>'
+                f'<span style="font-weight: 700; color: #C62828;">CRITICAL OVERLOAD:</span> '
+                f'<b>{row["overloaded_station"]}</b> requires <b>{row["required_officers"]} Officers</b> / <b>{row["required_trucks"]} Tows</b>. Local backups exhausted.'
+                f'</div>'
+                f'<span class="badge badge-critical" style="font-weight: 700;">ESCALATION REQUIRED</span>'
+                f'</div>'
+            )
         
-        st.markdown(f"""
-        <div style="margin-bottom: 20px;">
-            <div style="font-size: 12px; font-weight: 700; color: #C62828; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px;">
-                ⚠️ Critical Operational Alerts
+        st.markdown(textwrap.dedent(f"""
+            <div style="margin-bottom: 20px;">
+                <div style="font-size: 12px; font-weight: 700; color: #C62828; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px;">
+                    ⚠️ Critical Operational Alerts
+                </div>
+                {alert_rows}
             </div>
-            {alert_rows}
-        </div>
-        """, unsafe_allow_html=True)
+        """), unsafe_allow_html=True)
 
 # 3. Key Operational Metrics (Reduced height & visually separated)
 col1, col2, col3, col4 = st.columns(4)
@@ -159,18 +161,18 @@ with col_right:
             
             p_badge = priority_badge(prio)
             
-            feed_html += f"""
-            <div class="feed-item" style="border-left-color: {'#C62828' if prio == 'P1' else '#F57C00' if prio == 'P2' else '#ED6C02'};">
-                <div style="display: flex; justify-content: space-between; align-items: center;">
-                    <span class="feed-item-time">{finding_time} &middot; {station} Sector</span>
-                    {p_badge}
-                </div>
-                <div class="feed-item-title">{count} parking violations observed</div>
-                <div class="feed-item-desc">
-                    Calculated intelligence rating: <b>{score:.4f}</b>. Command recommendation: <i>{action}</i>.
-                </div>
-            </div>
-            """
+            feed_html += (
+                f'<div class="feed-item" style="border-left-color: {"#C62828" if prio == "P1" else "#F57C00" if prio == "P2" else "#ED6C02"};">'
+                f'<div style="display: flex; justify-content: space-between; align-items: center;">'
+                f'<span class="feed-item-time">{finding_time} &middot; {station} Sector</span>'
+                f'{p_badge}'
+                f'</div>'
+                f'<div class="feed-item-title">{count} parking violations observed</div>'
+                f'<div class="feed-item-desc">'
+                f'Calculated intelligence rating: <b>{score:.4f}</b>. Command recommendation: <i>{action}</i>.'
+                f'</div>'
+                f'</div>'
+            )
         st.markdown(feed_html, unsafe_allow_html=True)
     else:
         empty_state("No recent intelligence logs.")
@@ -193,32 +195,32 @@ with col_bottom_1:
             s_type = "critical" if status_text == "Overloaded" else "normal"
             badge = status_badge(status_text, s_type)
             
-            table_rows += f"""
-            <tr>
-                <td style="font-weight: 600;">{row['police_station']}</td>
-                <td>{row['hotspot_count']}</td>
-                <td>{row['avg_score']:.4f}</td>
-                <td>{row['demand_pressure']:.2f}</td>
-                <td>{badge}</td>
-            </tr>
-            """
+            table_rows += (
+                f'<tr>'
+                f'<td style="font-weight: 600;">{row["police_station"]}</td>'
+                f'<td>{row["hotspot_count"]}</td>'
+                f'<td>{row["avg_score"]:.4f}</td>'
+                f'<td>{row["demand_pressure"]:.2f}</td>'
+                f'<td>{badge}</td>'
+                f'</tr>'
+            )
             
-        st.markdown(f"""
-        <table class="dataframe">
-            <thead>
-                <tr>
-                    <th>Police Station Jurisdiction</th>
-                    <th>Hotspots Monitored</th>
-                    <th>Average Score</th>
-                    <th>Operational Load Index</th>
-                    <th>Operational Status</th>
-                </tr>
-            </thead>
-            <tbody>
-                {table_rows}
-            </tbody>
-        </table>
-        """, unsafe_allow_html=True)
+        st.markdown(textwrap.dedent(f"""
+            <table class="dataframe">
+                <thead>
+                    <tr>
+                        <th>Police Station Jurisdiction</th>
+                        <th>Hotspots Monitored</th>
+                        <th>Average Score</th>
+                        <th>Operational Load Index</th>
+                        <th>Operational Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {table_rows}
+                </tbody>
+            </table>
+        """), unsafe_allow_html=True)
     else:
         empty_state("No station load statistics available.")
 
@@ -237,31 +239,31 @@ with col_bottom_2:
             
             backup = row['backup_station'] if pd.notna(row['backup_station']) and row['backup_station'] else "Headquarters Reserve"
             
-            table_rows += f"""
-            <tr>
-                <td style="font-weight: 600; color: #C62828;">{row['overloaded_station']}</td>
-                <td style="font-weight: 600; color: #2E7D32;">{backup}</td>
-                <td>{row['distance']:.3f}</td>
-                <td>{row['required_officers']} Officers / {row['required_trucks']} Trucks</td>
-                <td>{badge}</td>
-            </tr>
-            """
+            table_rows += (
+                f'<tr>'
+                f'<td style="font-weight: 600; color: #C62828;">{row["overloaded_station"]}</td>'
+                f'<td style="font-weight: 600; color: #2E7D32;">{backup}</td>'
+                f'<td>{row["distance"]:.3f}</td>'
+                f'<td>{row["required_officers"]} Officers / {row["required_trucks"]} Trucks</td>'
+                f'<td>{badge}</td>'
+                f'</tr>'
+            )
             
-        st.markdown(f"""
-        <table class="dataframe">
-            <thead>
-                <tr>
-                    <th>Overloaded Jurisdiction</th>
-                    <th>Assigned Support Provider</th>
-                    <th>Distance Index</th>
-                    <th>Routed Reinforcements</th>
-                    <th>Mutual Aid Status</th>
-                </tr>
-            </thead>
-            <tbody>
-                {table_rows}
-            </tbody>
-        </table>
-        """, unsafe_allow_html=True)
+        st.markdown(textwrap.dedent(f"""
+            <table class="dataframe">
+                <thead>
+                    <tr>
+                        <th>Overloaded Jurisdiction</th>
+                        <th>Assigned Support Provider</th>
+                        <th>Distance Index</th>
+                        <th>Routed Reinforcements</th>
+                        <th>Mutual Aid Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {table_rows}
+                </tbody>
+            </table>
+        """), unsafe_allow_html=True)
     else:
         empty_state("No active mutual aid routings.")

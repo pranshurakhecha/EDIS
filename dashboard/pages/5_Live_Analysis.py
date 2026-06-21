@@ -3,6 +3,7 @@ import pandas as pd
 import numpy as np
 import sys
 import os
+import textwrap
 
 # Set paths to import from src/
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
@@ -41,11 +42,11 @@ if EDISEngine is None:
 else:
     # ----------------- INPUT WORKFLOW -----------------
     
-    st.markdown("""
-    <div style="font-size: 13px; font-weight: 700; color: #475569; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 12px; margin-top: 8px;">
-        Incident Specifications Input
-    </div>
-    """, unsafe_allow_html=True)
+    st.markdown(textwrap.dedent("""
+        <div style="font-size: 13px; font-weight: 700; color: #475569; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 12px; margin-top: 8px;">
+            Incident Specifications Input
+        </div>
+    """), unsafe_allow_html=True)
     
     # Render inputs in a professional row layout
     with st.container():
@@ -127,130 +128,131 @@ else:
             # Context findings rendering
             context_html = ""
             for item in results["context"]:
-                context_html += f"""
-                <div style="background-color: #F8FAFC; border-left: 3px solid #0F4C81; padding: 10px 14px; margin-bottom: 6px; font-size: 13px; color: #475569; border: 1px solid #E2E8F0; border-left-width: 3px; border-radius: 4px;">
-                    <b>Operational Detail:</b> {item}
-                </div>
-                """
+                # Use clean string concatenation without leading spaces to prevent code block parsing
+                context_html += (
+                    f'<div style="background-color: #F8FAFC; border-left: 3px solid #0F4C81; padding: 10px 14px; margin-bottom: 6px; font-size: 13px; color: #475569; border: 1px solid #E2E8F0; border-left-width: 3px; border-radius: 4px;">'
+                    f'<b>Operational Detail:</b> {item}'
+                    f'</div>'
+                )
                 
             if not context_html:
                 context_html = "<div style='font-size: 13px; color: #64748B;'>No operational context anomalies identified in this sector.</div>"
                 
-            # HTML Briefing Layout structured in 5 designated sections
-            st.markdown(f"""
-            <div class="edis-card" style="padding: 24px;">
-                <!-- Header Status Row -->
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid #F1F5F9; padding-bottom: 12px;">
-                    <div>
-                        <span style="font-size: 11px; font-weight: 700; color: #64748B; letter-spacing: 0.05em; text-transform: uppercase;">Assessment Pipeline Status</span>
-                        <h3 style="margin: 4px 0 0 0; font-size: 20px; font-weight: 700; color: #0F172A;">Operational Briefing Generated</h3>
+            # HTML Briefing Layout structured in 5 designated sections, wrapped in textwrap.dedent
+            st.markdown(textwrap.dedent(f"""
+                <div class="edis-card" style="padding: 24px;">
+                    <!-- Header Status Row -->
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid #F1F5F9; padding-bottom: 12px;">
+                        <div>
+                            <span style="font-size: 11px; font-weight: 700; color: #64748B; letter-spacing: 0.05em; text-transform: uppercase;">Assessment Pipeline Status</span>
+                            <h3 style="margin: 4px 0 0 0; font-size: 20px; font-weight: 700; color: #0F172A;">Operational Briefing Generated</h3>
+                        </div>
+                        <div style="display: flex; gap: 10px;">
+                            {status_badge(f"Severity: {sev}", sev_type)}
+                            {status_badge(f"Priority: {results['priority']}", 'critical' if results['priority'] == 'P1' else 'warning' if results['priority'] == 'P2' else 'info')}
+                        </div>
                     </div>
-                    <div style="display: flex; gap: 10px;">
-                        {status_badge(f"Severity: {sev}", sev_type)}
-                        {status_badge(f"Priority: {results['priority']}", 'critical' if results['priority'] == 'P1' else 'warning' if results['priority'] == 'P2' else 'info')}
+                    
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 32px;">
+                        
+                        <!-- Left Column: Summary, Recommendations, and Context -->
+                        <div>
+                            <!-- Section 1: Situation Summary -->
+                            <div class="subsection-title" style="margin-top: 0;">1. Situation Summary</div>
+                            <p style="font-size: 13.5px; color: #334155; line-height: 1.5; margin-bottom: 20px; background-color: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 4px; padding: 14px;">
+                                An active incident report has been generated containing <b>{v_count} parking violations</b>. 
+                                The incident involves <b>{len(selected_vehicles)} vehicle categories</b> and 
+                                <b>{len(selected_violations)} distinct infraction types</b>. 
+                                The surrounding sector currently lists <b>{c_cases} active cases under review</b>, 
+                                exerting load pressure on nearby patrol resources.
+                            </p>
+                            
+                            <!-- Section 4: Recommended Actions -->
+                            <div class="subsection-title">4. Recommended Actions</div>
+                            <div style="background-color: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 4px; padding: 16px; margin-bottom: 20px;">
+                                <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+                                    <tr style="border-bottom: 1px solid #F1F5F9;">
+                                        <td style="padding: 8px 0; color: #64748B; font-weight: 500;">Primary Tactical Instruction</td>
+                                        <td style="padding: 8px 0; text-align: right; font-weight: 700; color: #0F4C81;">{results['recommended_action']}</td>
+                                    </tr>
+                                    <tr style="border-bottom: 1px solid #F1F5F9;">
+                                        <td style="padding: 8px 0; color: #64748B; font-weight: 500;">Field Officers Required</td>
+                                        <td style="padding: 8px 0; text-align: right; font-weight: 700; color: #0F172A;">{results['recommended_officers']} Officers</td>
+                                    </tr>
+                                    <tr style="border-bottom: 1px solid #F1F5F9;">
+                                        <td style="padding: 8px 0; color: #64748B; font-weight: 500;">Tow Vehicles Required</td>
+                                        <td style="padding: 8px 0; text-align: right; font-weight: 700; color: #0F172A;">{results['recommended_tow_trucks']} Trucks</td>
+                                    </tr>
+                                    <tr>
+                                        <td style="padding: 8px 0; color: #64748B; font-weight: 500;">Re-Assessment Schedule</td>
+                                        <td style="padding: 8px 0; text-align: right; font-weight: 700; color: #64748B;">{results['review_frequency']}</td>
+                                    </tr>
+                                </table>
+                            </div>
+                            
+                            <!-- Section 5: Operational Context -->
+                            <div class="subsection-title">5. Operational Context</div>
+                            <div style="margin-bottom: 16px;">
+                                {context_html}
+                            </div>
+                        </div>
+                        
+                        <!-- Right Column: Assessments -->
+                        <div>
+                            <!-- Section 2: Impact Assessment -->
+                            <div class="subsection-title" style="margin-top: 0;">2. Impact Assessment</div>
+                            <div style="background-color: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 4px; padding: 16px; margin-bottom: 24px;">
+                                <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+                                    <tr style="border-bottom: 1px solid #F1F5F9;">
+                                        <td style="padding: 8px 0; color: #64748B; font-weight: 500;">Predicted Congestion Impact Index</td>
+                                        <td style="padding: 8px 0; text-align: right; font-weight: 700; color: #0F172A;">{results['predicted_impact']:.2f}</td>
+                                    </tr>
+                                    <tr style="border-bottom: 1px solid #F1F5F9;">
+                                        <td style="padding: 8px 0; color: #64748B; font-weight: 500;">Incident Severity Level</td>
+                                        <td style="padding: 8px 0; text-align: right; font-weight: 700; color: #0F172A;">
+                                            {status_badge(sev, sev_type)}
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td style="padding: 8px 0; color: #64748B; font-weight: 500;">Normalized Intelligence Index</td>
+                                        <td style="padding: 8px 0; text-align: right; font-weight: 700; color: #0F4C81;">{results['intelligence_score']:.4f}</td>
+                                    </tr>
+                                </table>
+                            </div>
+                            
+                            <!-- Section 3: Risk Assessment -->
+                            <div class="subsection-title">3. Risk Assessment</div>
+                            <div style="background-color: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 4px; padding: 16px; margin-bottom: 24px;">
+                                <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+                                    <tr style="border-bottom: 1px solid #F1F5F9;">
+                                        <td style="padding: 8px 0; color: #64748B; font-weight: 500;">Escalation Risk Probability Index</td>
+                                        <td style="padding: 8px 0; text-align: right; font-weight: 700; color: #C62828;">{results['escalation_risk']:.4f}</td>
+                                    </tr>
+                                    <tr style="border-bottom: 1px solid #F1F5F9;">
+                                        <td style="padding: 8px 0; color: #64748B; font-weight: 500;">Surrounding Station Load Level</td>
+                                        <td style="padding: 8px 0; text-align: right; font-weight: 700; color: #0F172A;">
+                                            {status_badge(results['resource_pressure'], load_type)}
+                                        </td>
+                                    </tr>
+                                    <tr style="border-bottom: 1px solid #F1F5F9;">
+                                        <td style="padding: 8px 0; color: #64748B; font-weight: 500;">Vehicle Mix Diversity Ratio</td>
+                                        <td style="padding: 8px 0; text-align: right; font-weight: 600; color: #334155;">{len(set(selected_vehicles))/len(selected_vehicles):.2f}</td>
+                                    </tr>
+                                    <tr>
+                                        <td style="padding: 8px 0; color: #64748B; font-weight: 500;">Violation Pattern Diversity Ratio</td>
+                                        <td style="padding: 8px 0; text-align: right; font-weight: 600; color: #334155;">{len(set(selected_violations))/len(selected_violations):.2f}</td>
+                                    </tr>
+                                </table>
+                            </div>
+                            
+                            <div style="font-size: 12px; line-height: 1.4; color: #64748B; background-color: #F8FAFC; border: 1px solid #E2E8F0; padding: 12px; border-radius: 4px;">
+                                💡 <b>Pipeline Note:</b> Congestion impact score is predicted using the trained Random Forest regressor (<code>models/congestion_impact_model.pkl</code>) based on vehicle mix footprint and quantity. Intelligence and Escalation indices are generated using mathematical models defined in <code>src/intelligence_engine.py</code>.
+                            </div>
+                        </div>
+                        
                     </div>
                 </div>
-                
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 32px;">
-                    
-                    <!-- Left Column: Summary, Recommendations, and Context -->
-                    <div>
-                        <!-- Section 1: Situation Summary -->
-                        <div class="subsection-title" style="margin-top: 0;">1. Situation Summary</div>
-                        <p style="font-size: 13.5px; color: #334155; line-height: 1.5; margin-bottom: 20px; background-color: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 4px; padding: 14px;">
-                            An active incident report has been generated containing <b>{v_count} parking violations</b>. 
-                            The incident involves <b>{len(selected_vehicles)} vehicle categories</b> and 
-                            <b>{len(selected_violations)} distinct infraction types</b>. 
-                            The surrounding sector currently lists <b>{c_cases} active cases under review</b>, 
-                            exerting load pressure on nearby patrol resources.
-                        </p>
-                        
-                        <!-- Section 4: Recommended Actions -->
-                        <div class="subsection-title">4. Recommended Actions</div>
-                        <div style="background-color: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 4px; padding: 16px; margin-bottom: 20px;">
-                            <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
-                                <tr style="border-bottom: 1px solid #F1F5F9;">
-                                    <td style="padding: 8px 0; color: #64748B; font-weight: 500;">Primary Tactical Instruction</td>
-                                    <td style="padding: 8px 0; text-align: right; font-weight: 700; color: #0F4C81;">{results['recommended_action']}</td>
-                                </tr>
-                                <tr style="border-bottom: 1px solid #F1F5F9;">
-                                    <td style="padding: 8px 0; color: #64748B; font-weight: 500;">Field Officers Required</td>
-                                    <td style="padding: 8px 0; text-align: right; font-weight: 700; color: #0F172A;">{results['recommended_officers']} Officers</td>
-                                </tr>
-                                <tr style="border-bottom: 1px solid #F1F5F9;">
-                                    <td style="padding: 8px 0; color: #64748B; font-weight: 500;">Tow Vehicles Required</td>
-                                    <td style="padding: 8px 0; text-align: right; font-weight: 700; color: #0F172A;">{results['recommended_tow_trucks']} Trucks</td>
-                                </tr>
-                                <tr>
-                                    <td style="padding: 8px 0; color: #64748B; font-weight: 500;">Re-Assessment Schedule</td>
-                                    <td style="padding: 8px 0; text-align: right; font-weight: 700; color: #64748B;">{results['review_frequency']}</td>
-                                </tr>
-                            </table>
-                        </div>
-                        
-                        <!-- Section 5: Operational Context -->
-                        <div class="subsection-title">5. Operational Context</div>
-                        <div style="margin-bottom: 16px;">
-                            {context_html}
-                        </div>
-                    </div>
-                    
-                    <!-- Right Column: Assessments -->
-                    <div>
-                        <!-- Section 2: Impact Assessment -->
-                        <div class="subsection-title" style="margin-top: 0;">2. Impact Assessment</div>
-                        <div style="background-color: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 4px; padding: 16px; margin-bottom: 24px;">
-                            <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
-                                <tr style="border-bottom: 1px solid #F1F5F9;">
-                                    <td style="padding: 8px 0; color: #64748B; font-weight: 500;">Predicted Congestion Impact Index</td>
-                                    <td style="padding: 8px 0; text-align: right; font-weight: 700; color: #0F172A;">{results['predicted_impact']:.2f}</td>
-                                </tr>
-                                <tr style="border-bottom: 1px solid #F1F5F9;">
-                                    <td style="padding: 8px 0; color: #64748B; font-weight: 500;">Incident Severity Level</td>
-                                    <td style="padding: 8px 0; text-align: right; font-weight: 700; color: #0F172A;">
-                                        {status_badge(sev, sev_type)}
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td style="padding: 8px 0; color: #64748B; font-weight: 500;">Normalized Intelligence Index</td>
-                                    <td style="padding: 8px 0; text-align: right; font-weight: 700; color: #0F4C81;">{results['intelligence_score']:.4f}</td>
-                                </tr>
-                            </table>
-                        </div>
-                        
-                        <!-- Section 3: Risk Assessment -->
-                        <div class="subsection-title">3. Risk Assessment</div>
-                        <div style="background-color: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 4px; padding: 16px; margin-bottom: 24px;">
-                            <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
-                                <tr style="border-bottom: 1px solid #F1F5F9;">
-                                    <td style="padding: 8px 0; color: #64748B; font-weight: 500;">Escalation Risk Probability Index</td>
-                                    <td style="padding: 8px 0; text-align: right; font-weight: 700; color: #C62828;">{results['escalation_risk']:.4f}</td>
-                                </tr>
-                                <tr style="border-bottom: 1px solid #F1F5F9;">
-                                    <td style="padding: 8px 0; color: #64748B; font-weight: 500;">Surrounding Station Load Level</td>
-                                    <td style="padding: 8px 0; text-align: right; font-weight: 700; color: #0F172A;">
-                                        {status_badge(results['resource_pressure'], load_type)}
-                                    </td>
-                                </tr>
-                                <tr style="border-bottom: 1px solid #F1F5F9;">
-                                    <td style="padding: 8px 0; color: #64748B; font-weight: 500;">Vehicle Mix Diversity Ratio</td>
-                                    <td style="padding: 8px 0; text-align: right; font-weight: 600; color: #334155;">{len(set(selected_vehicles))/len(selected_vehicles):.2f}</td>
-                                </tr>
-                                <tr>
-                                    <td style="padding: 8px 0; color: #64748B; font-weight: 500;">Violation Pattern Diversity Ratio</td>
-                                    <td style="padding: 8px 0; text-align: right; font-weight: 600; color: #334155;">{len(set(selected_violations))/len(selected_violations):.2f}</td>
-                                </tr>
-                            </table>
-                        </div>
-                        
-                        <div style="font-size: 12px; line-height: 1.4; color: #64748B; background-color: #F8FAFC; border: 1px solid #E2E8F0; padding: 12px; border-radius: 4px;">
-                            💡 <b>Pipeline Note:</b> Congestion impact score is predicted using the trained Random Forest regressor (<code>models/congestion_impact_model.pkl</code>) based on vehicle mix footprint and quantity. Intelligence and Escalation indices are generated using mathematical models defined in <code>src/intelligence_engine.py</code>.
-                        </div>
-                    </div>
-                    
-                </div>
-            </div>
-            """, unsafe_allow_html=True)
+            """), unsafe_allow_html=True)
             
     else:
         st.info("Set the incident parameters above and click 'ANALYZE SITUATION' to run the evaluation pipeline.")

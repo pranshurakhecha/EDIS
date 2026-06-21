@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 import numpy as np
+import textwrap
 
 # Import styles and components
 from utils.styles import inject_styles, render_top_bar
@@ -30,21 +31,21 @@ page_header(
     subtitle="Visualize dynamic cross-station support routing and backup dispatch contracts."
 )
 
-# Explanatory card of how support routing works
-st.markdown("""
-<div class="edis-card" style="background-color: #F8FAFC; border: 1px solid #E2E8F0; padding: 14px;">
-    <div style="font-weight: 700; font-size: 12px; color: #0F4C81; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.05em;">
-        Mutual Aid Allocation Logic
+# Explanatory card of how support routing works, wrapped in textwrap.dedent
+st.markdown(textwrap.dedent("""
+    <div class="edis-card" style="background-color: #F8FAFC; border: 1px solid #E2E8F0; padding: 14px;">
+        <div style="font-weight: 700; font-size: 12px; color: #0F4C81; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.05em;">
+            Mutual Aid Allocation Logic
+        </div>
+        <div style="font-size: 13px; color: #475569; line-height: 1.5;">
+            When a police station's <b>demand pressure exceeds 0.75</b>, it is flagged as <b>Overloaded</b>. 
+            The Resource Optimization Engine identifies the nearest neighboring station with <b>spare resources</b> (officers or tow trucks) 
+            and establishes an active <b>Mutual Aid routing contract</b>. 
+            If no neighboring station has spare capacity within a reasonable distance index, the status is flagged as <b>ESCALATION REQUIRED</b>, 
+            alerting the City Command Center to dispatch global reserves.
+        </div>
     </div>
-    <div style="font-size: 13px; color: #475569; line-height: 1.5;">
-        When a police station's <b>demand pressure exceeds 0.75</b>, it is flagged as <b>Overloaded</b>. 
-        The Resource Optimization Engine identifies the nearest neighboring station with <b>spare resources</b> (officers or tow trucks) 
-        and establishes an active <b>Mutual Aid routing contract</b>. 
-        If no neighboring station has spare capacity within a reasonable distance index, the status is flagged as <b>ESCALATION REQUIRED</b>, 
-        alerting the City Command Center to dispatch global reserves.
-    </div>
-</div>
-""", unsafe_allow_html=True)
+"""), unsafe_allow_html=True)
 
 if not df.empty:
     # ----------------- CALCULATE KPIs -----------------
@@ -123,80 +124,80 @@ if not df.empty:
             trucks = int(selected_record['required_trucks'])
             status = selected_record['status']
             
-            # Flow Visualization HTML card
+            # Flow Visualization HTML card, wrapped in textwrap.dedent
             if status == "ALLOCATED":
-                st.markdown(f"""
-                <div class="edis-card" style="padding: 20px; border: 1px solid #C8E6C9; background-color: #F8FAFC;">
-                    <div style="font-size: 11px; font-weight: 700; color: #2E7D32; text-transform: uppercase; margin-bottom: 16px; letter-spacing: 0.05em; text-align: center;">
-                        Active Mutual Aid Flow (Contract #{selected_row_idx + 100})
-                    </div>
-                    
-                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-                        <!-- Provider Card -->
-                        <div style="width: 42%; background-color: #FFFFFF; border: 1px solid #C8E6C9; border-left: 5px solid #2E7D32; border-radius: 4px; padding: 12px; text-align: center;">
-                            <div style="font-size: 10px; color: #64748B; font-weight: 600;">BACKUP PROVIDER</div>
-                            <div style="font-size: 13.5px; font-weight: 700; color: #2E7D32; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{backup}</div>
-                            <div style="font-size: 10.5px; color: #64748B; margin-top: 6px;">Status: Healthy</div>
+                st.markdown(textwrap.dedent(f"""
+                    <div class="edis-card" style="padding: 20px; border: 1px solid #C8E6C9; background-color: #F8FAFC;">
+                        <div style="font-size: 11px; font-weight: 700; color: #2E7D32; text-transform: uppercase; margin-bottom: 16px; letter-spacing: 0.05em; text-align: center;">
+                            Active Mutual Aid Flow (Contract #{selected_row_idx + 100})
                         </div>
                         
-                        <!-- Flow Connector -->
-                        <div style="width: 16%; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative;">
-                            <div style="font-size: 11px; font-weight: 700; color: #0F4C81; margin-bottom: 2px;">{dist:.3f}</div>
-                            <div style="width: 100%; border-top: 2px dashed #94A3B8; position: relative; margin: 4px 0;">
-                                <div style="position: absolute; right: 0; top: -5px; border-top: 4px solid transparent; border-bottom: 4px solid transparent; border-left: 6px solid #64748B;"></div>
+                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                            <!-- Provider Card -->
+                            <div style="width: 42%; background-color: #FFFFFF; border: 1px solid #C8E6C9; border-left: 5px solid #2E7D32; border-radius: 4px; padding: 12px; text-align: center;">
+                                <div style="font-size: 10px; color: #64748B; font-weight: 600;">BACKUP PROVIDER</div>
+                                <div style="font-size: 13.5px; font-weight: 700; color: #2E7D32; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{backup}</div>
+                                <div style="font-size: 10.5px; color: #64748B; margin-top: 6px;">Status: Healthy</div>
                             </div>
-                            <div style="font-size: 10px; color: #64748B; margin-top: 2px; text-align: center; line-height: 1.1;">Distance</div>
+                            
+                            <!-- Flow Connector -->
+                            <div style="width: 16%; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative;">
+                                <div style="font-size: 11px; font-weight: 700; color: #0F4C81; margin-bottom: 2px;">{dist:.3f}</div>
+                                <div style="width: 100%; border-top: 2px dashed #94A3B8; position: relative; margin: 4px 0;">
+                                    <div style="position: absolute; right: 0; top: -5px; border-top: 4px solid transparent; border-bottom: 4px solid transparent; border-left: 6px solid #64748B;"></div>
+                                </div>
+                                <div style="font-size: 10px; color: #64748B; margin-top: 2px; text-align: center; line-height: 1.1;">Distance</div>
+                            </div>
+                            
+                            <!-- Overloaded Card -->
+                            <div style="width: 42%; background-color: #FFFFFF; border: 1px solid #FFCDD2; border-left: 5px solid #C62828; border-radius: 4px; padding: 12px; text-align: center;">
+                                <div style="font-size: 10px; color: #64748B; font-weight: 600;">RECIPIENT STATION</div>
+                                <div style="font-size: 13.5px; font-weight: 700; color: #C62828; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{overloaded}</div>
+                                <div style="font-size: 10.5px; color: #64748B; margin-top: 6px;">Status: Overloaded</div>
+                            </div>
                         </div>
                         
-                        <!-- Overloaded Card -->
-                        <div style="width: 42%; background-color: #FFFFFF; border: 1px solid #FFCDD2; border-left: 5px solid #C62828; border-radius: 4px; padding: 12px; text-align: center;">
-                            <div style="font-size: 10px; color: #64748B; font-weight: 600;">RECIPIENT STATION</div>
-                            <div style="font-size: 13.5px; font-weight: 700; color: #C62828; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{overloaded}</div>
-                            <div style="font-size: 10.5px; color: #64748B; margin-top: 6px;">Status: Overloaded</div>
+                        <div style="margin-top: 20px; padding: 14px; background-color: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 4px;">
+                            <div style="font-size: 12px; font-weight: 600; color: #64748B; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.05em;">Resource Routing Summary</div>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 8px;">
+                                <div style="background-color: #F1F5F9; padding: 8px; border-radius: 4px; text-align: center;">
+                                    <div style="font-size: 10px; color: #64748B; font-weight: 600;">OFFICERS DEPLOYED</div>
+                                    <div style="font-size: 18px; font-weight: 700; color: #0F4C81;">{officers}</div>
+                                </div>
+                                <div style="background-color: #F1F5F9; padding: 8px; border-radius: 4px; text-align: center;">
+                                    <div style="font-size: 10px; color: #64748B; font-weight: 600;">TOW TRUCKS ROUTED</div>
+                                    <div style="font-size: 18px; font-weight: 700; color: #0F4C81;">{trucks}</div>
+                                </div>
+                            </div>
+                            <p style="font-size: 12px; color: #64748B; margin: 4px 0 0 0; line-height: 1.4;">
+                                These assets are actively dispatched from provider <b>{backup}</b> to report for duty under local jurisdiction command <b>{overloaded}</b>.
+                            </p>
                         </div>
                     </div>
-                    
-                    <div style="margin-top: 20px; padding: 14px; background-color: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 4px;">
-                        <div style="font-size: 12px; font-weight: 600; color: #64748B; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.05em;">Resource Routing Summary</div>
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 8px;">
-                            <div style="background-color: #F1F5F9; padding: 8px; border-radius: 4px; text-align: center;">
-                                <div style="font-size: 10px; color: #64748B; font-weight: 600;">OFFICERS DEPLOYED</div>
-                                <div style="font-size: 18px; font-weight: 700; color: #0F4C81;">{officers}</div>
-                            </div>
-                            <div style="background-color: #F1F5F9; padding: 8px; border-radius: 4px; text-align: center;">
-                                <div style="font-size: 10px; color: #64748B; font-weight: 600;">TOW TRUCKS ROUTED</div>
-                                <div style="font-size: 18px; font-weight: 700; color: #0F4C81;">{trucks}</div>
-                            </div>
-                        </div>
-                        <p style="font-size: 12px; color: #64748B; margin: 4px 0 0 0; line-height: 1.4;">
-                            These assets are actively dispatched from provider <b>{backup}</b> to report for duty under local jurisdiction command <b>{overloaded}</b>.
-                        </p>
-                    </div>
-                </div>
-                """, unsafe_allow_html=True)
+                """), unsafe_allow_html=True)
             else:
-                st.markdown(f"""
-                <div class="edis-card" style="padding: 20px; border: 1px solid #FFCDD2; background-color: #FFEBEE;">
-                    <div style="font-size: 12px; font-weight: 700; color: #C62828; text-transform: uppercase; margin-bottom: 12px; letter-spacing: 0.05em; text-align: center;">
-                        🚨 RESOURCE ALLOCATION FAILURE / ESCALATION REQUIRED
+                st.markdown(textwrap.dedent(f"""
+                    <div class="edis-card" style="padding: 20px; border: 1px solid #FFCDD2; background-color: #FFEBEE;">
+                        <div style="font-size: 12px; font-weight: 700; color: #C62828; text-transform: uppercase; margin-bottom: 12px; letter-spacing: 0.05em; text-align: center;">
+                            🚨 RESOURCE ALLOCATION FAILURE / ESCALATION REQUIRED
+                        </div>
+                        
+                        <div style="background-color: #FFFFFF; border: 1px solid #FFCDD2; border-radius: 4px; padding: 14px; margin-bottom: 12px;">
+                            <h4 style="margin: 0 0 4px 0; font-size: 14px; color: #0F172A;">{overloaded} Jurisdiction</h4>
+                            <p style="font-size: 12.5px; color: #64748B; margin: 0;">
+                                Required reinforcements: <b>{officers} Officers</b> and <b>{trucks} Tow Trucks</b>.
+                            </p>
+                        </div>
+                        
+                        <div style="font-size: 13px; color: #C62828; line-height: 1.5; margin-bottom: 12px;">
+                            <b>Root Cause:</b> No neighboring police stations within operational distance limits have spare, unused field officers or tow vehicles in their reserve pools.
+                        </div>
+                        
+                        <div style="background-color: #FFFFFF; border-left: 4px solid #C62828; padding: 10px; font-size: 12px; color: #475569; line-height: 1.4;">
+                            <b>Recommended Dispatch Action:</b> Dispatch reserves directly from the central command reserve pool, or authorize overtime patrols for the existing {overloaded} officer staff.
+                        </div>
                     </div>
-                    
-                    <div style="background-color: #FFFFFF; border: 1px solid #FFCDD2; border-radius: 4px; padding: 14px; margin-bottom: 12px;">
-                        <h4 style="margin: 0 0 4px 0; font-size: 14px; color: #0F172A;">{overloaded} Jurisdiction</h4>
-                        <p style="font-size: 12.5px; color: #64748B; margin: 0;">
-                            Required reinforcements: <b>{officers} Officers</b> and <b>{trucks} Tow Trucks</b>.
-                        </p>
-                    </div>
-                    
-                    <div style="font-size: 13px; color: #C62828; line-height: 1.5; margin-bottom: 12px;">
-                        <b>Root Cause:</b> No neighboring police stations within operational distance limits have spare, unused field officers or tow vehicles in their reserve pools.
-                    </div>
-                    
-                    <div style="background-color: #FFFFFF; border-left: 4px solid #C62828; padding: 10px; font-size: 12px; color: #475569; line-height: 1.4;">
-                        <b>Recommended Dispatch Action:</b> Dispatch reserves directly from the central command reserve pool, or authorize overtime patrols for the existing {overloaded} officer staff.
-                    </div>
-                </div>
-                """, unsafe_allow_html=True)
+                """), unsafe_allow_html=True)
         else:
             st.info("Select an allocation contract row in the registry table to visualize the relationship flow.")
 else:

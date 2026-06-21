@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 import numpy as np
+import textwrap
 
 # Import styles and components
 from utils.styles import inject_styles, render_top_bar
@@ -142,56 +143,56 @@ if not df.empty:
             status_map = {'P1': 'critical', 'P2': 'warning', 'P3': 'monitor', 'P4': 'normal'}
             status_type = status_map.get(prio, 'info')
             
-            # Drawer container
-            st.markdown(f"""
-            <div class="detail-drawer">
-                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px;">
-                    <div>
-                        <h3 style="margin: 0; font-size: 18px; font-weight: 700; color: #0F172A;">Enforcement Zone Coordinates: {lat}, {lon}</h3>
-                        <p style="margin: 4px 0 0 0; font-size: 12.5px; color: #64748B;">Jurisdiction Area: {station} Sector</p>
+            # Drawer container, wrapped in textwrap.dedent to avoid markdown code block rendering
+            st.markdown(textwrap.dedent(f"""
+                <div class="detail-drawer">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px;">
+                        <div>
+                            <h3 style="margin: 0; font-size: 18px; font-weight: 700; color: #0F172A;">Enforcement Zone Coordinates: {lat}, {lon}</h3>
+                            <p style="margin: 4px 0 0 0; font-size: 12.5px; color: #64748B;">Jurisdiction Area: {station} Sector</p>
+                        </div>
+                        {status_badge(f"Priority {prio}", status_type)}
                     </div>
-                    {status_badge(f"Priority {prio}", status_type)}
-                </div>
-                
-                <hr style="border-top: 1px solid #E2E8F0; margin: 16px 0;">
-                
-                <div class="subsection-title">Operational Intelligence Metrics</div>
-                <table style="width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 16px;">
-                    <tr style="border-bottom: 1px solid #F1F5F9;">
-                        <td style="padding: 8px 0; color: #64748B;">Intelligence Rating</td>
-                        <td style="padding: 8px 0; text-align: right; font-weight: 600; color: #0F172A;">{intel:.4f}</td>
-                    </tr>
-                    <tr style="border-bottom: 1px solid #F1F5F9;">
-                        <td style="padding: 8px 0; color: #64748B;">Congestion Impact Index</td>
-                        <td style="padding: 8px 0; text-align: right; font-weight: 600; color: #0F172A;">{impact:.2f}</td>
-                    </tr>
-                    <tr style="border-bottom: 1px solid #F1F5F9;">
-                        <td style="padding: 8px 0; color: #64748B;">Active Violations Count</td>
-                        <td style="padding: 8px 0; text-align: right; font-weight: 600; color: #0F172A;">{violations} violations</td>
-                    </tr>
-                    <tr style="border-bottom: 1px solid #F1F5F9;">
-                        <td style="padding: 8px 0; color: #64748B;">Vehicle Mix Diversity Ratio</td>
-                        <td style="padding: 8px 0; text-align: right; font-weight: 600; color: #0F172A;">{selected_record['vehicle_diversity']:.2f}</td>
-                    </tr>
-                    <tr style="border-bottom: 1px solid #F1F5F9;">
-                        <td style="padding: 8px 0; color: #64748B;">Violation Pattern Diversity Ratio</td>
-                        <td style="padding: 8px 0; text-align: right; font-weight: 600; color: #0F172A;">{selected_record['violation_diversity']:.2f}</td>
-                    </tr>
-                </table>
-                
-                <div class="subsection-title">Tactical Intervention Plan</div>
-                <div style="background-color: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 4px; padding: 14px; margin-bottom: 16px;">
-                    <div style="font-weight: 600; font-size: 11px; color: #64748B; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.05em;">Recommended Tactical Action</div>
-                    <div style="font-size: 15px; font-weight: 700; color: #0F4C81; margin-bottom: 12px;">{action}</div>
                     
-                    <div style="font-weight: 600; font-size: 11px; color: #64748B; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.05em;">Resource Requirement Allocation</div>
-                    <div style="font-size: 13.5px; font-weight: 600; color: #0F172A; margin-bottom: 12px;">{resource}</div>
+                    <hr style="border-top: 1px solid #E2E8F0; margin: 16px 0;">
                     
-                    <div style="font-weight: 600; font-size: 11px; color: #64748B; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.05em;">Re-Assessment Schedule</div>
-                    <div style="font-size: 13.5px; font-weight: 600; color: #0F172A;">{freq}</div>
+                    <div class="subsection-title">Operational Intelligence Metrics</div>
+                    <table style="width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 16px;">
+                        <tr style="border-bottom: 1px solid #F1F5F9;">
+                            <td style="padding: 8px 0; color: #64748B;">Intelligence Rating</td>
+                            <td style="padding: 8px 0; text-align: right; font-weight: 600; color: #0F172A;">{intel:.4f}</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #F1F5F9;">
+                            <td style="padding: 8px 0; color: #64748B;">Congestion Impact Index</td>
+                            <td style="padding: 8px 0; text-align: right; font-weight: 600; color: #0F172A;">{impact:.2f}</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #F1F5F9;">
+                            <td style="padding: 8px 0; color: #64748B;">Active Violations Count</td>
+                            <td style="padding: 8px 0; text-align: right; font-weight: 600; color: #0F172A;">{violations} violations</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #F1F5F9;">
+                            <td style="padding: 8px 0; color: #64748B;">Vehicle Mix Diversity Ratio</td>
+                            <td style="padding: 8px 0; text-align: right; font-weight: 600; color: #0F172A;">{selected_record['vehicle_diversity']:.2f}</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #F1F5F9;">
+                            <td style="padding: 8px 0; color: #64748B;">Violation Pattern Diversity Ratio</td>
+                            <td style="padding: 8px 0; text-align: right; font-weight: 600; color: #0F172A;">{selected_record['violation_diversity']:.2f}</td>
+                        </tr>
+                    </table>
+                    
+                    <div class="subsection-title">Tactical Intervention Plan</div>
+                    <div style="background-color: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 4px; padding: 14px; margin-bottom: 16px;">
+                        <div style="font-weight: 600; font-size: 11px; color: #64748B; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.05em;">Recommended Tactical Action</div>
+                        <div style="font-size: 15px; font-weight: 700; color: #0F4C81; margin-bottom: 12px;">{action}</div>
+                        
+                        <div style="font-weight: 600; font-size: 11px; color: #64748B; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.05em;">Resource Requirement Allocation</div>
+                        <div style="font-size: 13.5px; font-weight: 600; color: #0F172A; margin-bottom: 12px;">{resource}</div>
+                        
+                        <div style="font-weight: 600; font-size: 11px; color: #64748B; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.05em;">Re-Assessment Schedule</div>
+                        <div style="font-size: 13.5px; font-weight: 600; color: #0F172A;">{freq}</div>
+                    </div>
                 </div>
-            </div>
-            """, unsafe_allow_html=True)
+            """), unsafe_allow_html=True)
             
             # Map container for selected hotspot
             single_map_df = pd.DataFrame([{'lat': lat, 'lon': lon}])

@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 import numpy as np
+import textwrap
 
 # Import styles and components
 from utils.styles import inject_styles, render_top_bar
@@ -101,24 +102,24 @@ if not df.empty:
         
         st.bar_chart(chart_data)
         
-        # Forecast Panels / Explanations
-        st.markdown("""
-        <div class="edis-card" style="margin-top: 20px; border-left: 4px solid #F57C00;">
-            <div class="edis-card-header">Forecast Insights</div>
-            <div style="font-size: 13px; color: #475569; line-height: 1.5;">
-                <ul>
-                    <li style="margin-bottom: 6px;">
-                        <b>High overload risk identified:</b> HAL Old Airport and Malleshwaram jurisdiction areas show the highest overload probabilities due to historical weekend parking violation surges.
-                    </li>
-                    <li style="margin-bottom: 6px;">
-                        <b>Reserve Capacity Warning:</b> Current forecast projects a requirement of at least <b>10 extra patrol officers</b> and <b>4 tow vehicles</b> in the next 12-hour operational shift.
-                    </li>
-                    <li>
-                        <b>Pre-emptive Action Plan:</b> Monitoring is active. Command centers are recommended to schedule standby officers to active duty for high-probability areas.
-                    </li>
-                </ul>
+        # Forecast Panels / Explanations, wrapped in textwrap.dedent
+        st.markdown(textwrap.dedent("""
+            <div class="edis-card" style="margin-top: 20px; border-left: 4px solid #F57C00;">
+                <div class="edis-card-header">Forecast Insights</div>
+                <div style="font-size: 13px; color: #475569; line-height: 1.5;">
+                    <ul>
+                        <li style="margin-bottom: 6px;">
+                            <b>High overload risk identified:</b> HAL Old Airport and Malleshwaram jurisdiction areas show the highest overload probabilities due to historical weekend parking violation surges.
+                        </li>
+                        <li style="margin-bottom: 6px;">
+                            <b>Reserve Capacity Warning:</b> Current forecast projects a requirement of at least <b>10 extra patrol officers</b> and <b>4 tow vehicles</b> in the next 12-hour operational shift.
+                        </li>
+                        <li>
+                            <b>Pre-emptive Action Plan:</b> Monitoring is active. Command centers are recommended to schedule standby officers to active duty for high-probability areas.
+                        </li>
+                    </ul>
+                </div>
             </div>
-        </div>
-        """, unsafe_allow_html=True)
+        """), unsafe_allow_html=True)
 else:
     empty_state("No predictive risk output data loaded.")

@@ -44,9 +44,7 @@ export function useStations() {
   const capableBackupStations = useMemo(() => {
     return stations.filter(s => {
       const pressure = parseFloat(s.demand_pressure) || 0;
-      const spareOfficers = parseInt(s.spare_officers) || 0;
-      const spareTrucks = parseInt(s.spare_trucks) || 0;
-      return pressure <= 0.75 && (spareOfficers > 0 || spareTrucks > 0);
+      return pressure <= 0.75;
     });
   }, [stations]);
 

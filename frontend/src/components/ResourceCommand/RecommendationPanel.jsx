@@ -1,6 +1,6 @@
 import React from 'react';
-import { Shield, AlertCircle, CheckCircle, ArrowRight, CornerDownRight } from 'lucide-react';
-import { formatDemandPressure } from '../utils/formatters';
+import { Shield, AlertCircle, CheckCircle, ArrowRight, CornerDownRight, HelpCircle } from 'lucide-react';
+import { formatDemandPressure } from '../../utils/formatters';
 
 export default function RecommendationPanel({ selectedStation, allocations = [] }) {
   if (!selectedStation) {
@@ -26,7 +26,7 @@ export default function RecommendationPanel({ selectedStation, allocations = [] 
         <div>
           <h3 className="card-title">{selectedStation.police_station.toUpperCase()} CAPACITY BRIEF</h3>
           <span style={{ fontSize: '11px', color: 'var(--color-text-secondary)' }}>
-            Total Officers: {selectedStation.officers} | Active Tows: {selectedStation.tow_trucks}
+            Sector Hotspots: {selectedStation.hotspot_count} Active Locations
           </span>
         </div>
         <span className={`badge ${isOverloaded ? 'badge-critical' : 'badge-healthy'}`}>
@@ -43,41 +43,52 @@ export default function RecommendationPanel({ selectedStation, allocations = [] 
           </div>
         </div>
 
+        {/* Why was support requested? Section */}
+        {isOverloaded && (
+          <div style={{ padding: '12px', backgroundColor: 'var(--color-critical-bg)', border: '1px solid rgba(220, 38, 38, 0.15)', borderRadius: '6px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--color-critical)', fontWeight: 'bold', fontSize: '12px', textTransform: 'uppercase', marginBottom: '6px' }}>
+              <HelpCircle size={14} />
+              <span>Why Was Support Requested?</span>
+            </div>
+            <div style={{ fontSize: '12.5px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <div>• <b>Station Load</b>: {(pressure * 100).toFixed(0)}% capacity threshold breached.</div>
+              <div>• <b>Reason</b>: High density of active hotspots ({selectedStation.hotspot_count} active locations).</div>
+              <div>• <b>Requested Action</b>: Request mutual aid backup review from adjacent sectors.</div>
+              {stationAllocation && (
+                <div>• <b>Available Backup Sector</b>: {stationAllocation.backup_station} (Distance: {stationAllocation.distance} km).</div>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Mutual Aid Section */}
         {isOverloaded ? (
           <div style={{ padding: '12px', backgroundColor: 'var(--color-warning-bg)', border: '1px solid rgba(234, 88, 12, 0.2)', borderRadius: '6px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--color-warning)', fontWeight: 'bold', fontSize: '12px', textTransform: 'uppercase', marginBottom: '8px' }}>
               <AlertCircle size={14} />
-              <span>Mutual Aid Recommendation</span>
+              <span>Mutual Aid Support Review</span>
             </div>
             
             {stationAllocation ? (
               <div style={{ fontSize: '13px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600, color: 'var(--color-primary)' }}>
-                  <span>Source Pool: <b>{stationAllocation.backup_station}</b></span>
+                  <span>Backup Source: <b>{stationAllocation.backup_station}</b></span>
                   <ArrowRight size={12} />
                   <span>Target: <b>{stationAllocation.overloaded_station}</b></span>
                 </div>
                 
                 <div style={{ marginTop: '8px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <CornerDownRight size={10} /> Route <b>{stationAllocation.required_officers} Officers</b> for patrol support
+                    <CornerDownRight size={10} /> Sector support route active
                   </span>
                   <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <CornerDownRight size={10} /> Route <b>{stationAllocation.required_trucks} Tow Trucks</b> for immediate obstacle removal
+                    <CornerDownRight size={10} /> Target Distance: <b>{stationAllocation.distance} km</b> Transit Route
                   </span>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <CornerDownRight size={10} /> Target Distance: <b>{stationAllocation.distance} km</b> Transit Time
-                  </span>
-                </div>
-
-                <div style={{ marginTop: '10px', fontSize: '11px', color: 'var(--color-text-secondary)', borderTop: '1px solid rgba(234, 88, 12, 0.2)', paddingTop: '6px' }}>
-                  <strong>Escalation Reason:</strong> {selectedStation.police_station} station enforcement pressure is at {(pressure * 100).toFixed(0)}%, exceeding safety threshold.
                 </div>
               </div>
             ) : (
               <p style={{ fontSize: '12.5px' }}>
-                Operational capacity exceeded. <b>Dispatch mutual aid backup</b> immediately to prevent severe corridor delays.
+                Operational capacity threshold reached. <b>Request mutual aid backup review</b> to prevent corridor congestion propagation.
               </p>
             )}
           </div>
@@ -85,10 +96,10 @@ export default function RecommendationPanel({ selectedStation, allocations = [] 
           <div style={{ padding: '12px', backgroundColor: 'var(--color-healthy-bg)', border: '1px solid rgba(22, 163, 74, 0.2)', borderRadius: '6px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--color-healthy)', fontWeight: 'bold', fontSize: '12px', textTransform: 'uppercase', marginBottom: '4px' }}>
               <CheckCircle size={14} />
-              <span>Available Backup Pool</span>
+              <span>Flow Status</span>
             </div>
             <p style={{ fontSize: '12.5px' }}>
-              This station operates within safe capacity thresholds and can supply <b>{selectedStation.spare_officers} spare officers</b> and <b>{selectedStation.spare_trucks} tow vehicles</b> to assist overloaded sectors.
+              This station operates within safe capacity thresholds. Standard flow velocity is maintained and no backup support is requested.
             </p>
           </div>
         )}
@@ -99,14 +110,14 @@ export default function RecommendationPanel({ selectedStation, allocations = [] 
             <div>
               <span className="detail-section-title" style={{ color: 'var(--color-healthy)' }}>Expected Effect of Deployment</span>
               <p style={{ fontSize: '12.5px', color: 'var(--color-text)' }}>
-                Aid routing will absorb load spike, reducing local demand pressure back below <b>0.75</b> and stabilizing queue latency within 25 minutes.
+                Aid routing will absorb load spike, reducing local demand pressure back below safety thresholds and stabilizing flow velocity.
               </p>
             </div>
 
             <div>
               <span className="detail-section-title" style={{ color: 'var(--color-critical)' }}>Consequences of Inaction</span>
               <p style={{ fontSize: '12.5px', color: 'var(--color-critical)' }}>
-                Refusing mutual aid transit risks gridlock propagation to primary arterials, increasing average localized transit delay indices by <b>45%</b>.
+                Refusing mutual aid transit risks gridlock propagation to primary arterials, increasing average localized transit delays and creating severe bottleneck queues.
               </p>
             </div>
           </div>

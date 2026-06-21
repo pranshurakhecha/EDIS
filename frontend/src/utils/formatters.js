@@ -5,11 +5,11 @@
  */
 export function formatPriority(priority) {
   switch (priority) {
-    case 'P1': return 'CRITICAL ENFORCEMENT ZONE';
-    case 'P2': return 'HIGH TACTICAL MONITORING';
-    case 'P3': return 'MEDIUM COGNITIVE CHECK';
-    case 'P4': return 'ROUTINE ENFORCEMENT PATROL';
-    default: return 'GENERAL COVERAGE AREA';
+    case 'P1': return 'Immediate Review';
+    case 'P2': return 'High Priority Enforcement';
+    case 'P3': return 'High Priority Enforcement';
+    case 'P4': return 'Routine Monitoring';
+    default: return 'Routine Monitoring';
   }
 }
 

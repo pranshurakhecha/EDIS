@@ -62,8 +62,8 @@ export function useHotspots() {
     // Sorting
     result.sort((a, b) => {
       if (sortBy === 'Impact') {
-        const impA = parseFloat(a.impact_score || a.intelligence_score) || 0;
-        const impB = parseFloat(b.impact_score || b.intelligence_score) || 0;
+        const impA = parseFloat(a.parking_impact_score || a.impact_score || a.intelligence_score) || 0;
+        const impB = parseFloat(b.parking_impact_score || b.impact_score || b.intelligence_score) || 0;
         return impB - impA;
       }
       if (sortBy === 'Violations') {

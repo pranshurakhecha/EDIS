@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
-import HotspotMap from '../components/HotspotMap';
-import StationCard from '../components/StationCard';
-import RecommendationPanel from '../components/RecommendationPanel';
+import React, { useState, useMemo, useEffect } from 'react';
+import HotspotMap from '../components/CommandCenter/HotspotMap';
+import StationCard from '../components/ResourceCommand/StationCard';
+import RecommendationPanel from '../components/ResourceCommand/RecommendationPanel';
 import { useStations } from '../hooks/useStations';
-import { Shield, ArrowRight, Activity, AlertTriangle, Truck } from 'lucide-react';
+import { Shield, ArrowRight, Activity, AlertTriangle, Truck, ArrowLeft, ArrowRight as ArrowRightIcon } from 'lucide-react';
 import { formatDemandPressure, getStatusColorClass } from '../utils/formatters';
 
 export default function ResourceCommand() {
@@ -19,6 +19,22 @@ export default function ResourceCommand() {
     searchQuery,
     setSearchQuery
   } = useStations();
+
+  // Local Pagination for Stations Monitor
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 8;
+
+  // Reset page when search query changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery]);
+
+  const paginatedStations = useMemo(() => {
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    return filteredStations.slice(startIndex, startIndex + itemsPerPage);
+  }, [filteredStations, currentPage]);
+
+  const totalPages = Math.ceil(filteredStations.length / itemsPerPage);
 
   return (
     <div className="grid-main-side" style={{ alignItems: 'start' }}>
@@ -45,30 +61,36 @@ export default function ResourceCommand() {
             </h3>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '180px', overflowY: 'auto' }}>
-            {allocations.map((a, i) => (
-              <div 
-                key={i} 
-                style={{ 
-                  display: 'flex', 
-                  justifyContent: 'space-between', 
-                  alignItems: 'center', 
-                  padding: '8px 12px',
-                  backgroundColor: 'var(--bg-app)',
-                  borderRadius: '4px',
-                  border: '1px solid var(--border-color)',
-                  fontSize: '12.5px'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <span><b>{a.backup_station}</b> Pool</span>
-                  <ArrowRight size={12} style={{ color: 'var(--color-info)' }} />
-                  <span><b>{a.overloaded_station}</b> sector</span>
-                </div>
-                <div style={{ fontWeight: 600, color: 'var(--color-primary)' }}>
-                  {a.required_officers} Officers / {a.required_trucks} Tow ({a.distance} km)
-                </div>
+            {allocations.length === 0 ? (
+              <div style={{ padding: '16px', textAlign: 'center', fontSize: '12px', color: 'var(--color-text-secondary)' }}>
+                No active allocations required.
               </div>
-            ))}
+            ) : (
+              allocations.map((a, i) => (
+                <div 
+                  key={i} 
+                  style={{ 
+                    display: 'flex', 
+                    justifyContent: 'space-between', 
+                    alignItems: 'center', 
+                    padding: '8px 12px',
+                    backgroundColor: 'var(--bg-app)',
+                    borderRadius: '4px',
+                    border: '1px solid var(--border-color)',
+                    fontSize: '12.5px'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <span><b>{a.backup_station}</b> Pool</span>
+                    <ArrowRight size={12} style={{ color: 'var(--color-info)' }} />
+                    <span><b>{a.overloaded_station}</b> sector</span>
+                  </div>
+                  <div style={{ fontWeight: 600, color: 'var(--color-primary)' }}>
+                    Route Active ({a.distance} km)
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         </div>
       </div>
@@ -76,8 +98,8 @@ export default function ResourceCommand() {
       {/* Right Column: Station telemetry list and detailed panel */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
         
-        {/* Telemetry Search List */}
-        <div className="card" style={{ gap: '12px', maxHeight: '250px', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+        {/* Telemetry Search List with Pagination */}
+        <div className="card" style={{ gap: '12px', maxHeight: '340px', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
           <div className="card-header" style={{ marginBottom: '4px', paddingBottom: '4px' }}>
             <h3 className="card-title">JURISDICTIONS MONITOR</h3>
           </div>
@@ -92,11 +114,11 @@ export default function ResourceCommand() {
               borderRadius: '4px',
               border: '1px solid var(--border-color)',
               outline: 'none',
-              marginBottom: '6px'
+              marginBottom: '4px'
             }}
           />
           <div style={{ flexGrow: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            {filteredStations.map((s, i) => {
+            {paginatedStations.map((s, i) => {
               const isSelected = selectedStation && s.police_station === selectedStation.police_station;
               const pressure = parseFloat(s.demand_pressure) || 0;
               const isOver = pressure > 0.75;
@@ -128,6 +150,52 @@ export default function ResourceCommand() {
               );
             })}
           </div>
+
+          {/* Local pagination bar for jurisdictions */}
+          {totalPages > 1 && (
+            <div style={{ 
+              display: 'flex', 
+              justifyContent: 'space-between', 
+              alignItems: 'center', 
+              borderTop: '1px solid var(--border-color)', 
+              paddingTop: '8px',
+              marginTop: '4px'
+            }}>
+              <span style={{ fontSize: '11px', color: 'var(--color-text-secondary)' }}>
+                Page {currentPage} of {totalPages}
+              </span>
+              <div style={{ display: 'flex', gap: '4px' }}>
+                <button
+                  disabled={currentPage === 1}
+                  onClick={() => setCurrentPage(p => p - 1)}
+                  className="btn-primary"
+                  style={{ 
+                    padding: '4px 8px', 
+                    fontSize: '10px',
+                    width: 'auto',
+                    backgroundColor: currentPage === 1 ? '#CBD5E1' : 'var(--color-primary)',
+                    cursor: currentPage === 1 ? 'not-allowed' : 'pointer'
+                  }}
+                >
+                  <ArrowLeft size={10} />
+                </button>
+                <button
+                  disabled={currentPage === totalPages}
+                  onClick={() => setCurrentPage(p => p + 1)}
+                  className="btn-primary"
+                  style={{ 
+                    padding: '4px 8px', 
+                    fontSize: '10px',
+                    width: 'auto',
+                    backgroundColor: currentPage === totalPages ? '#CBD5E1' : 'var(--color-primary)',
+                    cursor: currentPage === totalPages ? 'not-allowed' : 'pointer'
+                  }}
+                >
+                  <ArrowRightIcon size={10} />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Selected Station capacity details & Mutual Aid Recommendation Panel */}

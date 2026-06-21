@@ -58,7 +58,6 @@ export default function BriefingCard({
   );
 }
 
-// Local helper to avoid importing Lucide in simple elements if not needed
 function TrendingUpIcon({ size, style }) {
   return (
     <svg 

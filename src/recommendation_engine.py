@@ -6,9 +6,7 @@ class RecommendationEngine:
 
             return {
                 "priority": "P1",
-                "officers": 6,
-                "tow_trucks": 2,
-                "action": "Immediate Enforcement Deployment",
+                "action": "Immediate Review",
                 "review_frequency": "Every 15 Minutes",
             }
 
@@ -16,9 +14,7 @@ class RecommendationEngine:
 
             return {
                 "priority": "P2",
-                "officers": 4,
-                "tow_trucks": 1,
-                "action": "Deploy Enforcement Team",
+                "action": "High Priority Enforcement",
                 "review_frequency": "Every 30 Minutes",
             }
 
@@ -26,17 +22,13 @@ class RecommendationEngine:
 
             return {
                 "priority": "P3",
-                "officers": 2,
-                "tow_trucks": 1,
-                "action": "Monitor And Patrol",
+                "action": "High Priority Enforcement",
                 "review_frequency": "Hourly",
             }
 
         return {
             "priority": "P4",
-            "officers": 0,
-            "tow_trucks": 0,
-            "action": "Monitor",
+            "action": "Routine Monitoring",
             "review_frequency": "Every 4 Hours",
         }
 

@@ -4,46 +4,74 @@
  * Calculates expected congestion reduction range based on hotspot priority and violation count
  */
 export function estimateExpectedReduction(violationCount, priority) {
-  const count = parseInt(violationCount) || 0;
-  let baseMin = 15;
-  let baseMax = 22;
-
   if (priority === 'P1') {
-    baseMin = 28;
-    baseMax = 35;
+    return "Likely high reduction in localized congestion pressure and bottleneck resolution if review occurs promptly.";
   } else if (priority === 'P2') {
-    baseMin = 20;
-    baseMax = 28;
+    return "Moderate reduction in traffic backup and corridor delay if enforcement action is taken.";
   } else if (priority === 'P3') {
-    baseMin = 12;
-    baseMax = 20;
+    return "Minor improvement in flow velocity; assists in local patrol visibility.";
   }
-
-  // Adjust slightly by count
-  const adjustment = Math.min(5, Math.floor(count / 50));
-  return `${baseMin + adjustment}%–${baseMax + adjustment}%`;
+  return "Routine baseline flow support.";
 }
 
 /**
- * Computes resources needed for a sector
+ * Computes Parking Impact Score (0-100) based on four pillars:
+ * 1. Parking Violation Intensity (30%)
+ * 2. Predicted Traffic Demand (30%)
+ * 3. Road Characteristics (20%)
+ * 4. Lane Availability (20%)
  */
-export function calculateRequiredResources(violationCount, priority) {
-  const count = parseInt(violationCount) || 0;
-  let officers = 1;
-  let towTrucks = 0;
-
-  if (priority === 'P1' || count > 120) {
-    officers = 4;
-    towTrucks = 2;
-  } else if (priority === 'P2' || count > 80) {
-    officers = 2;
-    towTrucks = 1;
-  } else if (priority === 'P3' || count > 40) {
-    officers = 2;
-    towTrucks = 0;
+export function calculateParkingImpactScore(violationCount, impactScore, vehicleDiversity, violationDiversity, policeStation) {
+  const count = parseFloat(violationCount) || 0;
+  const rawImpact = parseFloat(impactScore) || 0;
+  const vehDiv = parseFloat(vehicleDiversity) || 0.5;
+  const violDiv = parseFloat(violationDiversity) || 0.5;
+  
+  // 1. Violation Intensity (30% weight) - scales with violation count up to 150
+  const violationIntensity = Math.min(count / 150.0, 1.0) * 30.0;
+  
+  // 2. Predicted Traffic Demand (30% weight) - scales with predictive model impact
+  const normalizedImpact = rawImpact > 10.0 ? rawImpact / 150.0 : rawImpact;
+  const trafficDemand = Math.min(normalizedImpact, 1.0) * 30.0;
+  
+  // 3. Road Characteristics (20% weight) - major corridors score higher
+  let roadCharacteristics = 8.0; 
+  const stationLower = (policeStation || '').toLowerCase();
+  if (stationLower.includes('chamarajpet') || stationLower.includes('shivajinagar') || stationLower.includes('city market') || stationLower.includes('upparpet')) {
+    roadCharacteristics = 20.0; // Major Arterial
+  } else if (stationLower.includes('adugodi') || stationLower.includes('ashok nagar') || stationLower.includes('bellandur') || stationLower.includes('hsr')) {
+    roadCharacteristics = 15.0; // Commercial Corridor
+  } else if (stationLower.includes('banaswadi') || stationLower.includes('basavanagudi') || stationLower.includes('jayanagara')) {
+    roadCharacteristics = 12.0; // Collector Road
   }
+  
+  // 4. Lane Availability (20% weight) - higher diversity of blockage reduces availability
+  const laneBlockageFactor = 0.3 + 0.7 * Math.max(vehDiv, violDiv);
+  const laneAvailability = (1.0 - Math.min(laneBlockageFactor, 1.0)) * 20.0;
+  
+  const totalScore = violationIntensity + trafficDemand + roadCharacteristics + laneAvailability;
+  
+  return {
+    totalScore: Math.round(Math.min(Math.max(totalScore, 0), 100)),
+    breakdown: {
+      violationIntensity: Math.round(violationIntensity),
+      trafficDemand: Math.round(trafficDemand),
+      roadCharacteristics: Math.round(roadCharacteristics),
+      laneAvailability: Math.round(laneAvailability)
+    }
+  };
+}
 
-  return { officers, towTrucks };
+/**
+ * Returns qualitative consequence of ignoring the parking congestion
+ */
+export function getExpectedTrafficImpactIfIgnored(priority) {
+  if (priority === 'P1') {
+    return "Severe corridor backup. Double-parked obstacles will choke traffic throughput, causing arterial spillover and localized delays of up to 45 minutes.";
+  } else if (priority === 'P2' || priority === 'P3') {
+    return "Moderate flow degradation. Prolonged blockages will reduce average vehicle velocity on commercial loops and collector junctions.";
+  }
+  return "Negligible traffic flow risk; minor street-level parking clutter.";
 }
 
 /**
@@ -60,3 +88,4 @@ export function aggregateSummary(hotspots, stations) {
     overloadedStationsCount
   };
 }
+

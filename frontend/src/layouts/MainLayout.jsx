@@ -10,11 +10,11 @@ import {
 
 export default function MainLayout({ activeTab, setActiveTab, isBackendConnected, children }) {
   const menuItems = [
-    { id: 'CommandCenter', label: 'Command Center', icon: Shield, desc: 'City Operations Briefing' },
-    { id: 'HotspotIntelligence', label: 'Hotspot Intelligence', icon: MapPin, desc: 'Tactical Violation Sectors' },
-    { id: 'ResourceCommand', label: 'Resource Command', icon: Users, desc: 'Personnel & Tow Routing' },
-    { id: 'PredictiveRisk', label: 'Predictive Risk', icon: TrendingUp, desc: 'Shift-Forward Forecasts' },
-    { id: 'LiveAnalysis', label: 'Live Incident Analysis', icon: Cpu, desc: 'AI Copilot Workspace' }
+    { id: 'CommandCenter', label: 'Command Center', icon: Shield, desc: 'City Congestion Briefing' },
+    { id: 'HotspotIntelligence', label: 'Hotspot Intelligence', icon: MapPin, desc: 'Prioritized Violation Sectors' },
+    { id: 'ResourceCommand', label: 'Resource Command', icon: Users, desc: 'Sector Flow Capacity & Load' },
+    { id: 'PredictiveRisk', label: 'Predictive Risk', icon: TrendingUp, desc: 'CatBoost Supporting Forecasts' },
+    { id: 'LiveAnalysis', label: 'Live Incident Analysis', icon: Cpu, desc: 'Explainable Impact Assessment' }
   ];
 
   return (
@@ -26,7 +26,7 @@ export default function MainLayout({ activeTab, setActiveTab, isBackendConnected
             <Radio className="animate-pulse" style={{ color: '#E11D48', marginRight: '4px' }} size={20} />
             <span>EDIS PLATFORM</span>
           </div>
-          <div className="sidebar-subtitle">TRAFFIC ENFORCEMENT COMMAND</div>
+          <div className="sidebar-subtitle">PARKING CONGESTION INTELLIGENCE</div>
         </div>
 
         <nav className="sidebar-menu">

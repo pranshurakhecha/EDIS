@@ -1,5 +1,5 @@
 import React from 'react';
-import { getStatusColorClass } from '../utils/formatters';
+import { getStatusColorClass } from '../../utils/formatters';
 
 export function KPIBlock({ title, value, subtext, status }) {
   const borderClass = getStatusColorClass(status);

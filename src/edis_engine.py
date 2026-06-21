@@ -85,8 +85,6 @@ class EDISEngine:
             "resource_pressure": intelligence["resource_pressure"],
             "priority": intelligence["priority"],
             "recommended_action": recommendation["action"],
-            "recommended_officers": recommendation["officers"],
-            "recommended_tow_trucks": recommendation["tow_trucks"],
             "review_frequency": recommendation["review_frequency"],
             "context": context,
         }

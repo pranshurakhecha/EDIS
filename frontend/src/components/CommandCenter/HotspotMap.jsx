@@ -10,8 +10,8 @@ import {
   Plus,
   Minus
 } from 'lucide-react';
-import { estimateExpectedReduction, calculateRequiredResources } from '../utils/calculations';
-import { formatPriority } from '../utils/formatters';
+import { calculateParkingImpactScore, getExpectedTrafficImpactIfIgnored } from '../../utils/calculations';
+import { formatPriority } from '../../utils/formatters';
 
 const TILE_URL = 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
 const TILE_ATTRIB = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>';
@@ -53,7 +53,7 @@ export default function HotspotMap({
       mapRef.current = L.map(mapContainerRef.current, {
         center: [12.9716, 77.5946],
         zoom: 12,
-        zoomControl: false, // We'll add zoom controls manually or style them nicely
+        zoomControl: false, 
       });
 
       L.tileLayer(TILE_URL, {
@@ -99,7 +99,7 @@ export default function HotspotMap({
       
       const radius = Math.min(22, Math.max(7, 5 + Math.log2(count) * 2.5));
 
-      let color = '#64748B'; // Default P4
+      let color = '#64748B'; 
       if (prio === 'P1') color = '#DC2626';
       else if (prio === 'P2') color = '#EA580C';
       else if (prio === 'P3') color = '#2563EB';
@@ -122,11 +122,16 @@ export default function HotspotMap({
         if (onSelectHotspot) onSelectHotspot(h);
       });
 
+      // Operational tooltip layout (Sector Name, Priority, Violations, Parking Impact Score)
+      const scoreObj = calculateParkingImpactScore(h.violation_count, h.parking_impact_score || h.impact_score || h.intelligence_score, h.vehicle_diversity, h.violation_diversity, h.police_station);
+      const score = scoreObj.totalScore;
+      const prioText = formatPriority(prio);
       marker.bindTooltip(
-        `<div>
-          <div style="font-weight:700; font-size:12px; color:#1E3A5F">${h.police_station} Sector</div>
-          <div style="margin-top:2px; font-size:11px">Violations: <b>${count}</b></div>
-          <div style="font-size:11px; margin-top:2px"><span style="font-weight:700; color:${color}">${formatPriority(prio)}</span></div>
+        `<div style="padding: 4px; font-family: 'Inter', sans-serif;">
+          <div style="font-weight:700; font-size:12px; color:#1E3A5F; margin-bottom:4px;">${h.police_station} Sector</div>
+          <div style="font-size:11px; margin-bottom:2px;"><b>Priority:</b> <span style="font-weight:700; color:${color}">${prioText}</span></div>
+          <div style="font-size:11px; margin-bottom:2px;"><b>Parking Impact Score:</b> <b>${score}/100</b></div>
+          <div style="font-size:11px;"><b>Violations:</b> ${count}</div>
         </div>`,
         { direction: 'top', offset: [0, -5] }
       );
@@ -189,9 +194,9 @@ export default function HotspotMap({
               line.bindTooltip(
                 `<div>
                   <div style="font-weight:700; font-size:10px; color:#2563EB">MUTUAL AID ROUTE</div>
-                  <div style="font-size:10.5px">From: <b>${a.backup_station}</b></div>
-                  <div style="font-size:10.5px">To: <b>${a.overloaded_station}</b></div>
-                  <div style="font-size:10.5px; margin-top:2px">Routed: <b>${a.required_officers} Off / ${a.required_trucks} Trk</b></div>
+                  <div style="font-size:10.5px">From Backup: <b>${a.backup_station}</b></div>
+                  <div style="font-size:10.5px">To Overloaded: <b>${a.overloaded_station}</b></div>
+                  <div style="font-size:10.5px; margin-top:2px">Status: <b>Active Backup Routing</b></div>
                 </div>`
               );
 
@@ -228,7 +233,6 @@ export default function HotspotMap({
     const map = mapRef.current;
     if (!map || hotspots.length === 0) return;
 
-    // Highest violation count is highest priority
     const sorted = [...hotspots].sort((a, b) => {
       const valA = parseInt(a.violation_count) || 0;
       const valB = parseInt(b.violation_count) || 0;
@@ -282,10 +286,6 @@ export default function HotspotMap({
       map.setView([lat, lon], 15, { animate: true });
     }
   }, [selectedHotspot]);
-
-  // Calculations for Hotspot Brief
-  const briefResources = briefedHotspot ? calculateRequiredResources(briefedHotspot.violation_count, briefedHotspot.priority) : null;
-  const briefReduction = briefedHotspot ? estimateExpectedReduction(briefedHotspot.violation_count, briefedHotspot.priority) : null;
 
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%', display: 'flex', flexDirection: 'column' }}>
@@ -371,6 +371,49 @@ export default function HotspotMap({
       {/* Map Leaflet Container */}
       <div ref={mapContainerRef} className="leaflet-container" style={{ flexGrow: 1, borderRadius: '6px', overflow: 'hidden' }} />
 
+      {/* OPERATIONAL LEGEND */}
+      <div style={{
+        position: 'absolute',
+        bottom: briefedHotspot ? '200px' : '16px',
+        right: '16px',
+        zIndex: 1000,
+        backgroundColor: 'rgba(255, 255, 255, 0.95)',
+        padding: '10px 12px',
+        borderRadius: '4px',
+        boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)',
+        border: '1px solid var(--border-color)',
+        fontSize: '11px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '6px',
+        pointerEvents: 'none',
+        transition: 'bottom 0.2s ease'
+      }}>
+        <div style={{ fontWeight: 'bold', color: 'var(--color-primary)', borderBottom: '1px solid var(--border-color)', paddingBottom: '4px', textTransform: 'uppercase', fontSize: '9px', letterSpacing: '0.05em' }}>
+          Operational Legend
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <span style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#DC2626', display: 'inline-block' }} />
+          <span><b>P1</b>: Critical Enforcement Zone</span>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <span style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#EA580C', display: 'inline-block' }} />
+          <span><b>P2</b>: High Tactical Monitoring</span>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <span style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#2563EB', display: 'inline-block' }} />
+          <span><b>P3</b>: Medium Cognitive Check</span>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <span style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#64748B', display: 'inline-block' }} />
+          <span><b>P4</b>: Routine Patrol</span>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', borderTop: '1px solid var(--border-color)', paddingTop: '4px', marginTop: '2px' }}>
+          <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#FFFFFF', border: '2px solid #1E3A5F', display: 'inline-block' }} />
+          <span>Police Station Centroid</span>
+        </div>
+      </div>
+
       {/* HOTSPOT BRIEF PANEL */}
       {briefedHotspot && (
         <div style={{
@@ -385,9 +428,12 @@ export default function HotspotMap({
           border: '1px solid var(--border-color)',
           borderLeft: `5px solid ${briefedHotspot.priority === 'P1' ? '#DC2626' : briefedHotspot.priority === 'P2' ? '#EA580C' : '#2563EB'}`,
           padding: '16px',
-          animation: 'slideUp 0.2s ease-out'
+          animation: 'slideUp 0.2s ease-out',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '8px'
         }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
             <div>
               <h4 style={{ margin: 0, color: 'var(--color-primary)', fontWeight: 'bold', fontSize: '13.5px' }}>
                 HOTSPOT DISPATCH BRIEF — {briefedHotspot.police_station.toUpperCase()} SECTOR
@@ -404,32 +450,35 @@ export default function HotspotMap({
             </button>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px', fontSize: '12px', marginTop: '10px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px', fontSize: '12px' }}>
             <div>
-              <span style={{ display: 'block', fontSize: '10px', color: 'var(--color-text-secondary)', textTransform: 'uppercase', fontWeight: 600 }}>Observed Infractions</span>
-              <strong style={{ fontSize: '14px', color: 'var(--color-text)' }}>{briefedHotspot.violation_count} Incidents</strong>
+              <span style={{ display: 'block', fontSize: '10px', color: 'var(--color-text-secondary)', textTransform: 'uppercase', fontWeight: 600 }}>Parking Impact Score</span>
+              <strong style={{ fontSize: '14px', color: 'var(--color-critical)' }}>{calculateParkingImpactScore(briefedHotspot.violation_count, briefedHotspot.parking_impact_score || briefedHotspot.impact_score || briefedHotspot.intelligence_score, briefedHotspot.vehicle_diversity, briefedHotspot.violation_diversity, briefedHotspot.police_station).totalScore}/100</strong>
             </div>
             <div>
-              <span style={{ display: 'block', fontSize: '10px', color: 'var(--color-text-secondary)', textTransform: 'uppercase', fontWeight: 600 }}>Congestion Impact</span>
-              <strong style={{ fontSize: '14px', color: briefedHotspot.priority === 'P1' ? '#DC2626' : '#EA580C' }}>
-                {parseFloat(briefedHotspot.impact_score || briefedHotspot.intelligence_score).toFixed(2)} Index
-              </strong>
+              <span style={{ display: 'block', fontSize: '10px', color: 'var(--color-text-secondary)', textTransform: 'uppercase', fontWeight: 600 }}>Violation Intensity</span>
+              <strong style={{ fontSize: '14px', color: 'var(--color-text)' }}>{calculateParkingImpactScore(briefedHotspot.violation_count, briefedHotspot.parking_impact_score || briefedHotspot.impact_score || briefedHotspot.intelligence_score, briefedHotspot.vehicle_diversity, briefedHotspot.violation_diversity, briefedHotspot.police_station).breakdown.violationIntensity}/30</strong>
             </div>
             <div>
-              <span style={{ display: 'block', fontSize: '10px', color: 'var(--color-text-secondary)', textTransform: 'uppercase', fontWeight: 600 }}>Recommended Patrols</span>
-              <strong style={{ fontSize: '14px', color: 'var(--color-text)' }}>
-                {briefResources.officers} Officers / {briefResources.towTrucks} Tow
-              </strong>
+              <span style={{ display: 'block', fontSize: '10px', color: 'var(--color-text-secondary)', textTransform: 'uppercase', fontWeight: 600 }}>Predicted Demand</span>
+              <strong style={{ fontSize: '14px', color: 'var(--color-text)' }}>{calculateParkingImpactScore(briefedHotspot.violation_count, briefedHotspot.parking_impact_score || briefedHotspot.impact_score || briefedHotspot.intelligence_score, briefedHotspot.vehicle_diversity, briefedHotspot.violation_diversity, briefedHotspot.police_station).breakdown.trafficDemand}/30</strong>
             </div>
             <div>
-              <span style={{ display: 'block', fontSize: '10px', color: 'var(--color-text-secondary)', textTransform: 'uppercase', fontWeight: 600 }}>Expected Outcome</span>
-              <strong style={{ fontSize: '14px', color: 'var(--color-healthy)' }}>-{briefReduction} Congestion</strong>
+              <span style={{ display: 'block', fontSize: '10px', color: 'var(--color-text-secondary)', textTransform: 'uppercase', fontWeight: 600 }}>Lane Availability</span>
+              <strong style={{ fontSize: '14px', color: 'var(--color-text)' }}>{calculateParkingImpactScore(briefedHotspot.violation_count, briefedHotspot.parking_impact_score || briefedHotspot.impact_score || briefedHotspot.intelligence_score, briefedHotspot.vehicle_diversity, briefedHotspot.violation_diversity, briefedHotspot.police_station).breakdown.laneAvailability}/20</strong>
             </div>
           </div>
 
-          <div style={{ marginTop: '10px', paddingTop: '10px', borderTop: '1px solid #F1F5F9', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '12px', color: 'var(--color-primary)', fontWeight: 600 }}>
-              Action Directive: {briefedHotspot.recommended_action}
+          <div style={{ padding: '8px 12px', backgroundColor: 'var(--color-warning-bg)', border: '1px solid rgba(234, 88, 12, 0.2)', borderRadius: '4px', fontSize: '12px' }}>
+            <span style={{ color: 'var(--color-text-secondary)', fontWeight: 600 }}>Why was this hotspot prioritized?</span>{' '}
+            <span style={{ color: 'var(--color-text)', fontWeight: 500 }}>
+              This corridor exhibits a high Parking Impact Score driven by {briefedHotspot.violation_count} active infractions on road type scoring {calculateParkingImpactScore(briefedHotspot.violation_count, briefedHotspot.parking_impact_score || briefedHotspot.impact_score || briefedHotspot.intelligence_score, briefedHotspot.vehicle_diversity, briefedHotspot.violation_diversity, briefedHotspot.police_station).breakdown.roadCharacteristics}/20.
+            </span>
+          </div>
+
+          <div style={{ paddingTop: '8px', borderTop: '1px solid #F1F5F9', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: '12.5px', color: 'var(--color-primary)', fontWeight: 600 }}>
+              Action Directive: {formatPriority(briefedHotspot.priority)}
             </span>
             <button 
               onClick={() => {
@@ -438,7 +487,7 @@ export default function HotspotMap({
               className="btn-primary" 
               style={{ width: 'auto', padding: '4px 12px', fontSize: '11px' }}
             >
-              Dispatch Command
+              Analyze Hotspot
             </button>
           </div>
         </div>

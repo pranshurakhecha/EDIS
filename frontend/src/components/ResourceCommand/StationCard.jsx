@@ -1,6 +1,6 @@
 import React from 'react';
 import { Shield, Info, MapPin, Users, Truck } from 'lucide-react';
-import { formatDemandPressure, getStatusColorClass } from '../utils/formatters';
+import { formatDemandPressure, getStatusColorClass } from '../../utils/formatters';
 
 export default function StationCard({ station }) {
   if (!station) return null;
@@ -52,25 +52,18 @@ export default function StationCard({ station }) {
             </tr>
             <tr>
               <td className="detail-metric-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <Users size={12} />
-                <span>Active Patrol Officers</span>
+                <MapPin size={12} />
+                <span>Sector Hotspots</span>
               </td>
-              <td className="detail-metric-value">{station.officers} personnel</td>
-            </tr>
-            <tr>
-              <td className="detail-metric-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <Truck size={12} />
-                <span>Tow Truck Pool</span>
-              </td>
-              <td className="detail-metric-value">{station.tow_trucks} vehicles</td>
+              <td className="detail-metric-value">{station.hotspot_count} active locations</td>
             </tr>
             <tr>
               <td className="detail-metric-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <Info size={12} />
-                <span>Reserve Resources</span>
+                <span>Mitigation Category</span>
               </td>
-              <td className="detail-metric-value" style={{ color: 'var(--color-healthy)' }}>
-                {station.spare_officers} Off / {station.spare_trucks} Tow
+              <td className="detail-metric-value" style={{ color: isOverloaded ? 'var(--color-critical)' : 'var(--color-healthy)', fontWeight: 600 }}>
+                {isOverloaded ? 'Immediate Review' : 'Routine Monitoring'}
               </td>
             </tr>
           </tbody>
@@ -80,11 +73,11 @@ export default function StationCard({ station }) {
         <div style={{ fontSize: '12px', color: 'var(--color-text-secondary)', borderTop: '1px solid var(--border-color)', paddingTop: '10px' }}>
           {isOverloaded ? (
             <span style={{ color: 'var(--color-critical)', fontWeight: 600 }}>
-              ⚠️ High demand alert: Requesting backup support via mutual aid pools. Required: {station.required_officers} officers, {station.required_trucks} tow vehicles.
+              ⚠️ High congestion alert: Requesting sector backup flow review. Priority rating: Immediate Review.
             </span>
           ) : (
             <span style={{ color: 'var(--color-healthy)', fontWeight: 600 }}>
-              🟢 Safe capacity margins: Operations operating inside normal limits. Local reserves are active.
+              🟢 Normal flow velocity: Congestion indices operating inside safe boundaries.
             </span>
           )}
         </div>

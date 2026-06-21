@@ -1,6 +1,6 @@
 import React from 'react';
 import { Shield, Clock, AlertTriangle, AlertCircle, Info } from 'lucide-react';
-import { formatCongestionPressure, getStatusColorClass } from '../utils/formatters';
+import { formatCongestionPressure, getStatusColorClass } from '../../utils/formatters';
 
 export default function TimelineFeed({ findings = [] }) {
   if (findings.length === 0) {

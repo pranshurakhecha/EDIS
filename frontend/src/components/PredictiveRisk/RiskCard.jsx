@@ -1,11 +1,11 @@
 import React from 'react';
 import { Shield, TrendingUp, AlertTriangle, ShieldAlert } from 'lucide-react';
-import { formatCongestionPressure, getStatusColorClass } from '../utils/formatters';
+import { formatCongestionPressure, getStatusColorClass } from '../../utils/formatters';
 
 export default function RiskCard({ risk }) {
   if (!risk) return null;
 
-  const { police_station, overload_risk, predicted_status, future_action, predicted_officers, predicted_tow_trucks } = risk;
+  const { police_station, overload_risk, predicted_status, future_action } = risk;
   
   const riskPercentage = (parseFloat(overload_risk) * 100).toFixed(0);
   const isHighRisk = parseFloat(overload_risk) > 0.1;
@@ -20,7 +20,7 @@ export default function RiskCard({ risk }) {
             <span>{police_station.toUpperCase()} SHIFT FORECAST</span>
           </h3>
           <span style={{ fontSize: '11px', color: 'var(--color-text-secondary)' }}>
-            Machine Learning Predictive Capacity Assessment
+            Operational Shift Capacity Risk Forecast
           </span>
         </div>
         <span className={`badge ${statusClass}`}>
@@ -54,10 +54,10 @@ export default function RiskCard({ risk }) {
             <span>WHAT SHOULD BE PREPARED?</span>
           </div>
           <p style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-primary)' }}>
-            {predicted_officers > 0 || predicted_tow_trucks > 0 ? (
-              `Standby Reserve: Reserve ${predicted_officers} officers and ${predicted_tow_trucks} tow vehicles.`
+            {isHighRisk ? (
+              'High Priority Enforcement preparation. Coordinate corridor flow controls.'
             ) : (
-              'Standard patrol levels are adequate. Maintain base shift readiness.'
+              'Routine Monitoring. Maintain standard shift readiness.'
             )}
           </p>
         </div>

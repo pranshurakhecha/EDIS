@@ -10,7 +10,7 @@ from utils.data_loader import load_risk_prediction
 
 # Configure page
 st.set_page_config(
-    page_title="EDIS - Future Risk",
+    page_title="EDIS - Future Risk Assessment",
     page_icon="🚨",
     layout="wide",
     initial_sidebar_state="expanded"
@@ -20,7 +20,7 @@ st.set_page_config(
 inject_styles()
 
 # Render Top bar
-render_top_bar("Future Risk")
+render_top_bar("Future Risk Assessment")
 
 # Load data
 df = load_risk_prediction()
@@ -32,6 +32,29 @@ page_header(
 )
 
 if not df.empty:
+    # 1. Operational Briefing Summary
+    st.markdown(textwrap.dedent(f"""
+        <div class="edis-card" style="border-left: 4px solid #0F4C81; background-color: #FFFFFF; padding: 16px 20px; margin-bottom: 24px;">
+            <div style="font-weight: 700; font-size: 11px; text-transform: uppercase; color: #64748B; margin-bottom: 8px; letter-spacing: 0.05em; border-bottom: 1px solid #F1F5F9; padding-bottom: 4px;">
+                Operational Briefing Summary
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; font-size: 13.5px; line-height: 1.4; color: #334155;">
+                <div>
+                    <span style="font-weight: 700; color: #0F172A; text-transform: uppercase; font-size: 10px; display: block; margin-bottom: 2px;">What is happening?</span>
+                    AI prediction engine projects overload probabilities for the upcoming shift. Currently forecasting risk across <b>{len(df)} stations</b>.
+                </div>
+                <div>
+                    <span style="font-weight: 700; color: #0F172A; text-transform: uppercase; font-size: 10px; display: block; margin-bottom: 2px;">Why does it matter?</span>
+                    Early warning signs allow dispatchers to pre-emptively schedule reserve resources, avoiding emergency escalations.
+                </div>
+                <div>
+                    <span style="font-weight: 700; color: #0F172A; text-transform: uppercase; font-size: 10px; display: block; margin-bottom: 2px;">What should be done?</span>
+                    Review forecasted resource deficits (standby pool needs) and prepare providers for scheduled support.
+                </div>
+            </div>
+        </div>
+    """), unsafe_allow_html=True)
+
     # ----------------- CALCULATE KPIs -----------------
     avg_city_risk = df['avg_risk'].mean()
     max_overload_risk = df['overload_risk'].max()

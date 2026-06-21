@@ -5,8 +5,15 @@ import sys
 import os
 import textwrap
 
+# Ensure the current working directory is set to 'dashboard' so that relative paths inside src/ (like ../models/) resolve correctly.
+if os.path.basename(os.getcwd()) != "dashboard" and os.path.exists("dashboard"):
+    os.chdir("dashboard")
+
 # Set paths to import from src/
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
+sys.path.extend([
+    os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")),
+    os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "src"))
+])
 
 try:
     from src.edis_engine import EDISEngine
@@ -19,7 +26,7 @@ from utils.ui_components import page_header, section_header, kpi_card, status_ba
 
 # Configure page
 st.set_page_config(
-    page_title="EDIS - Live Incident Analysis",
+    page_title="EDIS - Live Analysis Pipeline",
     page_icon="🚨",
     layout="wide",
     initial_sidebar_state="expanded"
@@ -29,7 +36,7 @@ st.set_page_config(
 inject_styles()
 
 # Render Top bar
-render_top_bar("Live Incident Analysis")
+render_top_bar("Live Analysis Pipeline")
 
 # Page title
 page_header(
@@ -167,8 +174,8 @@ else:
                                 exerting load pressure on nearby patrol resources.
                             </p>
                             
-                            <!-- Section 4: Recommended Actions -->
-                            <div class="subsection-title">4. Recommended Actions</div>
+                            <!-- Section 4: Operational Recommendation -->
+                            <div class="subsection-title">4. Operational Recommendation</div>
                             <div style="background-color: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 4px; padding: 16px; margin-bottom: 20px;">
                                 <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
                                     <tr style="border-bottom: 1px solid #F1F5F9;">
@@ -190,8 +197,8 @@ else:
                                 </table>
                             </div>
                             
-                            <!-- Section 5: Operational Context -->
-                            <div class="subsection-title">5. Operational Context</div>
+                            <!-- Section 5: Supporting Context -->
+                            <div class="subsection-title">5. Supporting Context</div>
                             <div style="margin-bottom: 16px;">
                                 {context_html}
                             </div>

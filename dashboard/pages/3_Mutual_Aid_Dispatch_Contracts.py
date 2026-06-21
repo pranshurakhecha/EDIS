@@ -10,7 +10,7 @@ from utils.data_loader import load_allocation_plan
 
 # Configure page
 st.set_page_config(
-    page_title="EDIS - Resource Allocation",
+    page_title="EDIS - Mutual Aid Dispatch Contracts",
     page_icon="🚨",
     layout="wide",
     initial_sidebar_state="expanded"
@@ -20,34 +20,41 @@ st.set_page_config(
 inject_styles()
 
 # Render Top bar
-render_top_bar("Resource Allocation")
+render_top_bar("Mutual Aid Dispatch Contracts")
 
 # Load data
 df = load_allocation_plan()
 
 # Page title
 page_header(
-    title="Mutual Aid Resource Allocation Plan", 
+    title="Mutual Aid Dispatch Contracts", 
     subtitle="Visualize dynamic cross-station support routing and backup dispatch contracts."
 )
 
-# Explanatory card of how support routing works, wrapped in textwrap.dedent
-st.markdown(textwrap.dedent("""
-    <div class="edis-card" style="background-color: #F8FAFC; border: 1px solid #E2E8F0; padding: 14px;">
-        <div style="font-weight: 700; font-size: 12px; color: #0F4C81; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.05em;">
-            Mutual Aid Allocation Logic
-        </div>
-        <div style="font-size: 13px; color: #475569; line-height: 1.5;">
-            When a police station's <b>demand pressure exceeds 0.75</b>, it is flagged as <b>Overloaded</b>. 
-            The Resource Optimization Engine identifies the nearest neighboring station with <b>spare resources</b> (officers or tow trucks) 
-            and establishes an active <b>Mutual Aid routing contract</b>. 
-            If no neighboring station has spare capacity within a reasonable distance index, the status is flagged as <b>ESCALATION REQUIRED</b>, 
-            alerting the City Command Center to dispatch global reserves.
-        </div>
-    </div>
-"""), unsafe_allow_html=True)
-
 if not df.empty:
+    # 1. Operational Briefing Summary
+    st.markdown(textwrap.dedent(f"""
+        <div class="edis-card" style="border-left: 4px solid #0F4C81; background-color: #FFFFFF; padding: 16px 20px; margin-bottom: 24px;">
+            <div style="font-weight: 700; font-size: 11px; text-transform: uppercase; color: #64748B; margin-bottom: 8px; letter-spacing: 0.05em; border-bottom: 1px solid #F1F5F9; padding-bottom: 4px;">
+                Operational Briefing Summary
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; font-size: 13.5px; line-height: 1.4; color: #334155;">
+                <div>
+                    <span style="font-weight: 700; color: #0F172A; text-transform: uppercase; font-size: 10px; display: block; margin-bottom: 2px;">What is happening?</span>
+                    Active contracts route backup officers and tow trucks to overloaded stations. Currently managing <b>{len(df)} active contracts</b>.
+                </div>
+                <div>
+                    <span style="font-weight: 700; color: #0F172A; text-transform: uppercase; font-size: 10px; display: block; margin-bottom: 2px;">Why does it matter?</span>
+                    Cross-station routing redirects surplus resources (Spare Buffers) to cover localized traffic enforcement deficits.
+                </div>
+                <div>
+                    <span style="font-weight: 700; color: #0F172A; text-transform: uppercase; font-size: 10px; display: block; margin-bottom: 2px;">What should be done?</span>
+                    Monitor allocation status tags. Ensure provider-recipient flow lines are active and resolve any ESCALATION REQUIRED flags.
+                </div>
+            </div>
+        </div>
+    """), unsafe_allow_html=True)
+
     # ----------------- CALCULATE KPIs -----------------
     total_allocations = len(df)
     allocated_count = len(df[df['status'] == 'ALLOCATED'])
@@ -72,7 +79,14 @@ if not df.empty:
     
     # Sidebar filters
     st.sidebar.markdown("<h3 style='font-size: 13px; font-weight: 600; color: #475569; letter-spacing: 0.05em; text-transform: uppercase;'>Allocation Options</h3>", unsafe_allow_html=True)
-    status_filter = st.sidebar.selectbox("Filter by Status", ["All", "ALLOCATED", "ESCALATION_REQUIRED"])
+    
+    status_map = {
+        "All": "All",
+        "Allocated": "ALLOCATED",
+        "Escalation Required": "ESCALATION_REQUIRED"
+    }
+    selected_status_label = st.sidebar.selectbox("Filter by Status", list(status_map.keys()))
+    status_filter = status_map[selected_status_label]
     
     # Apply filter
     filtered_df = df.copy()

@@ -10,7 +10,7 @@ from utils.data_loader import load_hotspots
 
 # Configure page
 st.set_page_config(
-    page_title="EDIS - Hotspot Intelligence",
+    page_title="EDIS - Hotspot Tactical Registry",
     page_icon="🚨",
     layout="wide",
     initial_sidebar_state="expanded"
@@ -20,18 +20,41 @@ st.set_page_config(
 inject_styles()
 
 # Render Top bar
-render_top_bar("Hotspot Intelligence")
+render_top_bar("Hotspot Tactical Registry")
 
 # Load data
 df = load_hotspots()
 
 # Page title
 page_header(
-    title="Hotspot Intelligence Registry", 
+    title="Hotspot Tactical Registry", 
     subtitle="Registry of geographical parking violation hotspots and computed dispatch actions."
 )
 
 if not df.empty:
+    # 1. Operational Briefing Summary
+    st.markdown(textwrap.dedent(f"""
+        <div class="edis-card" style="border-left: 4px solid #0F4C81; background-color: #FFFFFF; padding: 16px 20px; margin-bottom: 24px;">
+            <div style="font-weight: 700; font-size: 11px; text-transform: uppercase; color: #64748B; margin-bottom: 8px; letter-spacing: 0.05em; border-bottom: 1px solid #F1F5F9; padding-bottom: 4px;">
+                Operational Briefing Summary
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; font-size: 13.5px; line-height: 1.4; color: #334155;">
+                <div>
+                    <span style="font-weight: 700; color: #0F172A; text-transform: uppercase; font-size: 10px; display: block; margin-bottom: 2px;">What is happening?</span>
+                    The registry monitors coordinates where parking infractions are concentrated. Currently tracking <b>{len(df):,} unique zones</b>.
+                </div>
+                <div>
+                    <span style="font-weight: 700; color: #0F172A; text-transform: uppercase; font-size: 10px; display: block; margin-bottom: 2px;">Why does it matter?</span>
+                    Local congestion is quantified via the <i>Congestion Impact Index</i> and prioritized using the <i>Intelligence Rating</i> to guide EOC dispatches.
+                </div>
+                <div>
+                    <span style="font-weight: 700; color: #0F172A; text-transform: uppercase; font-size: 10px; display: block; margin-bottom: 2px;">What should be done?</span>
+                    Operators should select high-priority rows to load tactical intervention plans and routing commands.
+                </div>
+            </div>
+        </div>
+    """), unsafe_allow_html=True)
+
     # Sidebar Filters
     st.sidebar.markdown("<h3 style='font-size: 13px; font-weight: 600; color: #475569; letter-spacing: 0.05em; text-transform: uppercase;'>Operational Filters</h3>", unsafe_allow_html=True)
     
@@ -70,12 +93,12 @@ if not df.empty:
         ]
         
     # Sort option
-    sort_by = st.sidebar.selectbox("Sort by Metrics", ["Intelligence Score (Desc)", "Violation Count (Desc)", "Impact Score (Desc)"])
-    if sort_by == "Intelligence Score (Desc)":
+    sort_by = st.sidebar.selectbox("Sort by Metrics", ["Intelligence Score (Descending)", "Violation Count (Descending)", "Impact Score (Descending)"])
+    if sort_by == "Intelligence Score (Descending)":
         filtered_df = filtered_df.sort_values(by="intelligence_score", ascending=False)
-    elif sort_by == "Violation Count (Desc)":
+    elif sort_by == "Violation Count (Descending)":
         filtered_df = filtered_df.sort_values(by="violation_count", ascending=False)
-    elif sort_by == "Impact Score (Desc)":
+    elif sort_by == "Impact Score (Descending)":
         filtered_df = filtered_df.sort_values(by="impact_score", ascending=False)
 
     # ----------------- MAIN LAYOUT -----------------

@@ -189,7 +189,7 @@ def render_pydeck_map(df, height=400):
         layers=[layer],
         initial_view_state=view_state,
         tooltip=tooltip,
-        map_style="mapbox://styles/mapbox/light-v9"
+        map_style="light"
     )
     
     st.pydeck_chart(r, height=height)

@@ -3,6 +3,11 @@ import pandas as pd
 import numpy as np
 import datetime
 import textwrap
+import os
+
+# Ensure the current working directory is set to 'dashboard' so that relative paths inside src/ (like ../models/) resolve correctly.
+if os.path.basename(os.getcwd()) != "dashboard" and os.path.exists("dashboard"):
+    os.chdir("dashboard")
 
 # Import styles and components
 from utils.styles import inject_styles, render_top_bar
@@ -52,18 +57,35 @@ page_header(
     subtitle="Strategic summary of city-wide traffic enforcement load, critical hotspots, and mutual aid routing."
 )
 
-# 1. City Intelligence Briefing (DOMINATES the page)
+# 1. City Operational Briefing (Answering: What is happening? Why does it matter? What should be done?)
 st.markdown(textwrap.dedent(f"""
-    <div class="edis-card" style="border-left: 4px solid #0F4C81; background-color: #FFFFFF; padding: 22px;">
-        <div style="font-weight: 700; font-size: 13px; text-transform: uppercase; color: #64748B; margin-bottom: 8px; letter-spacing: 0.05em; border-bottom: 1px solid #F1F5F9; padding-bottom: 6px;">
-            City Intelligence Briefing
+    <div class="edis-card" style="border-left: 4px solid #0F4C81; background-color: #FFFFFF; padding: 22px; margin-bottom: 24px;">
+        <div style="font-weight: 700; font-size: 13px; text-transform: uppercase; color: #64748B; margin-bottom: 12px; letter-spacing: 0.05em; border-bottom: 1px solid #F1F5F9; padding-bottom: 8px;">
+            Operational Command Briefing
         </div>
-        <div style="font-size: 16px; color: #0F172A; line-height: 1.6; font-weight: 500;">
-            City operations are currently in a <b>Stable Patrol State</b>. General monitoring indicates a total of 
-            <b>{active_hotspots_count} active enforcement zones</b>. Priority attention must be directed to 
-            <b>{critical_hotspots_count} Critical Hotspots</b> under active escalation protocol. 
-            <b>{stations_under_pressure} of {total_stations} Police Stations</b> report overloading. 
-            Dynamic resource routing is actively shifting field force personnel to maintain coverage.
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
+            <div>
+                <div style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.03em;">Current Situation</div>
+                <p style="font-size: 14.5px; color: #0F172A; line-height: 1.5; margin: 4px 0 12px 0;">
+                    City operations are currently in a <b>Stable Patrol State</b>. General monitoring indicates a total of 
+                    <b>{active_hotspots_count} active enforcement zones</b> under surveillance, out of {total_hotspots_count:,} total zones.
+                </p>
+                <div style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.03em;">Critical Concerns</div>
+                <p style="font-size: 14.5px; color: #C62828; line-height: 1.5; margin: 4px 0 0 0; font-weight: 500;">
+                    ⚠️ <b>{critical_hotspots_count} Critical Hotspots (P1)</b> require immediate dispatch. 
+                    <b>{stations_under_pressure} of {total_stations} Police Stations</b> report capacity overloading.
+                </p>
+            </div>
+            <div>
+                <div style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.03em;">Recommended Attention Areas</div>
+                <p style="font-size: 14.5px; color: #0F172A; line-height: 1.5; margin: 4px 0 12px 0;">
+                    Enforcement dispatches should prioritize tow vehicle deployment at P1 zones. Mutual aid routing contracts must remain active for overloaded jurisdictions.
+                </p>
+                <div style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.03em;">Operational Readiness</div>
+                <p style="font-size: 14.5px; color: #2E7D32; line-height: 1.5; margin: 4px 0 0 0; font-weight: 500;">
+                    🟢 Dynamic resource routing is actively shifting field force personnel to maintain coverage. City-wide operational index is stable.
+                </p>
+            </div>
         </div>
     </div>
 """), unsafe_allow_html=True)
@@ -74,7 +96,6 @@ if not allocation_df.empty:
     if not escalations.empty:
         alert_rows = ""
         for _, row in escalations.iterrows():
-            # Use string literals without leading spaces to prevent code block parsing
             alert_rows += (
                 f'<div style="background-color: #FFEBEE; border: 1px solid #FFCDD2; border-left: 4px solid #C62828; border-radius: 4px; padding: 10px 14px; margin-bottom: 8px; font-size: 13px; display: flex; justify-content: space-between; align-items: center;">'
                 f'<div>'
@@ -94,7 +115,7 @@ if not allocation_df.empty:
             </div>
         """), unsafe_allow_html=True)
 
-# 3. Key Operational Metrics (Reduced height & visually separated)
+# 3. Key Operational Metrics
 col1, col2, col3, col4 = st.columns(4)
 
 with col1:

@@ -10,7 +10,7 @@ from utils.data_loader import load_stations
 
 # Configure page
 st.set_page_config(
-    page_title="EDIS - Station Intelligence",
+    page_title="EDIS - Station Capacity Intelligence",
     page_icon="🚨",
     layout="wide",
     initial_sidebar_state="expanded"
@@ -20,18 +20,41 @@ st.set_page_config(
 inject_styles()
 
 # Render Top bar
-render_top_bar("Station Intelligence")
+render_top_bar("Station Capacity Intelligence")
 
 # Load data
 df = load_stations()
 
 # Page title
 page_header(
-    title="Station Capacity & Demand Monitor", 
+    title="Station Capacity Intelligence", 
     subtitle="Evaluate active officer/tow truck pools, baseline demand indexes, and operational capacity across jurisdictions."
 )
 
 if not df.empty:
+    # 1. Operational Briefing Summary
+    st.markdown(textwrap.dedent(f"""
+        <div class="edis-card" style="border-left: 4px solid #0F4C81; background-color: #FFFFFF; padding: 16px 20px; margin-bottom: 24px;">
+            <div style="font-weight: 700; font-size: 11px; text-transform: uppercase; color: #64748B; margin-bottom: 8px; letter-spacing: 0.05em; border-bottom: 1px solid #F1F5F9; padding-bottom: 4px;">
+                Operational Briefing Summary
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; font-size: 13.5px; line-height: 1.4; color: #334155;">
+                <div>
+                    <span style="font-weight: 700; color: #0F172A; text-transform: uppercase; font-size: 10px; display: block; margin-bottom: 2px;">What is happening?</span>
+                    Operational load monitoring evaluates station capability metrics. Current monitoring covers <b>{len(df)} distinct sectors</b>.
+                </div>
+                <div>
+                    <span style="font-weight: 700; color: #0F172A; text-transform: uppercase; font-size: 10px; display: block; margin-bottom: 2px;">Why does it matter?</span>
+                    Stations with an <i>Operational Load Index > 0.75</i> are classified as Overloaded, indicating localized resource exhaustion.
+                </div>
+                <div>
+                    <span style="font-weight: 700; color: #0F172A; text-transform: uppercase; font-size: 10px; display: block; margin-bottom: 2px;">What should be done?</span>
+                    Operators should monitor high-pressure sectors and initiate backup resource routing using the Station detail view.
+                </div>
+            </div>
+        </div>
+    """), unsafe_allow_html=True)
+
     # ----------------- CALCULATE KPIs -----------------
     total_stations = len(df)
     total_officers = df['officers'].sum()

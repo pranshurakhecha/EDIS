@@ -29,11 +29,12 @@ header[data-testid="stHeader"] button[data-testid="stHeaderActionButton"] {
     display: none !important;
 }
 
-/* Sidebar navigation styling */
+/* Sidebar navigation styling (Expanded State) */
 section[data-testid="stSidebar"] {
     background-color: #F1F5F9 !important;
     border-right: 1px solid #E2E8F0 !important;
     padding-top: 0px !important;
+    transition: all 0.2s ease-in-out !important;
 }
 section[data-testid="stSidebar"] div[data-testid="stSidebarNav"] {
     padding-top: 20px !important;
@@ -65,6 +66,72 @@ section[data-testid="stSidebar"] div[data-testid="stSidebarNav"] ul li a[aria-cu
 }
 section[data-testid="stSidebar"] div[data-testid="stSidebarNav"] ul li a[aria-current="page"] span {
     color: #FFFFFF !important;
+}
+
+/* Sidebar Collapsed State (Transforms into a 60px Icon Rail) */
+section[data-testid="stSidebar"][data-collapsed="true"] {
+    transform: translate3d(0px, 0px, 0px) !important;
+    width: 60px !important;
+    min-width: 60px !important;
+    max-width: 60px !important;
+}
+section[data-testid="stSidebar"][data-collapsed="true"] span[data-testid="stSidebarNavLinkText"] {
+    display: none !important;
+}
+section[data-testid="stSidebar"][data-collapsed="true"] ul li a {
+    padding: 8px 0px !important;
+    justify-content: center !important;
+    margin: 4px 8px !important;
+}
+
+/* Adjust Main Content container position when sidebar is collapsed to avoid overlapping */
+section[data-testid="stSidebar"][data-collapsed="true"] + section[data-testid="stMain"],
+section[data-testid="stSidebar"][data-collapsed="true"] + div[data-testid="stMain"] {
+    margin-left: 60px !important;
+}
+
+/* Style the sidebar toggle button to look professional and remain visible */
+button[data-testid="stSidebarCollapseButton"] {
+    background-color: #FFFFFF !important;
+    border: 1px solid #E2E8F0 !important;
+    border-radius: 4px !important;
+    box-shadow: none !important;
+    color: #475569 !important;
+}
+
+/* Ensure the collapsed sidebar expand button is visible and sits on top of the 60px rail */
+div[data-testid="collapsedSidebarButton"],
+.collapsedControl,
+div[class*="collapsedControl"] {
+    display: block !important;
+    visibility: visible !important;
+    z-index: 999999 !important;
+    left: 12px !important;
+    top: 12px !important;
+}
+div[data-testid="collapsedSidebarButton"] button,
+.collapsedControl button,
+div[class*="collapsedControl"] button {
+    background-color: #FFFFFF !important;
+    border: 1px solid #E2E8F0 !important;
+    border-radius: 4px !important;
+    box-shadow: none !important;
+    color: #475569 !important;
+    width: 36px !important;
+    height: 36px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+/* Rename 'app' to 'Command Center' in sidebar navigation */
+section[data-testid="stSidebar"] div[data-testid="stSidebarNav"] ul li:first-child a span[data-testid="stSidebarNavLinkText"] {
+    font-size: 0px !important;
+}
+section[data-testid="stSidebar"] div[data-testid="stSidebarNav"] ul li:first-child a span[data-testid="stSidebarNavLinkText"]::after {
+    content: "Command Center";
+    font-size: 13.5px !important;
+    display: inline-block;
 }
 
 /* Custom Enterprise Top Bar styling */

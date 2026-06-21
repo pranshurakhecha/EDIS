@@ -75,3 +75,14 @@ Risk Score =
 - 30% Recurrence
 - 20% Vehicle Impact
 - 10% Police Station Load
+
+## Enforcement Zone Definition
+
+An Enforcement Zone is defined as a spatially aggregated area created by rounding latitude and longitude coordinates to three decimal places.
+
+This approach reduces GPS noise while preserving operational locality.
+
+Current Dataset:
+
+- Raw Coordinates: 209,129
+- Enforcement Zones: 7,814

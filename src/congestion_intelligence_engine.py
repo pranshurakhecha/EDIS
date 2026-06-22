@@ -44,18 +44,17 @@ class CongestionIntelligenceEngine:
             total_lanes=number_of_lanes,
         )
 
-        congestion_score = self.congestion_engine.calculate_congestion_impact(
+        affected_flow = self.congestion_engine.calculate_affected_flow(
             predicted_demand=predicted_demand,
             capacity_reduction=capacity_reduction,
-            road_type=road_type,
         )
 
-        risk_level = self.congestion_engine.classify_risk(congestion_score)
+        risk_level = self.congestion_engine.classify_risk(affected_flow)
 
         return {
             "predicted_demand": round(predicted_demand, 6),
             "capacity_reduction": round(capacity_reduction, 4),
-            "congestion_score": congestion_score,
+            "affected_flow": affected_flow,
             "risk_level": risk_level,
         }
 

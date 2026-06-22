@@ -1,41 +1,41 @@
 class CongestionEngine:
 
-    ROAD_WEIGHTS = {
-        "Residential": 1,
-        "Street": 2,
-        "Highway": 3,
-    }
-
-    def calculate_congestion_impact(
+    def calculate_affected_flow(
         self,
         predicted_demand,
         capacity_reduction,
-        road_type,
     ):
+        """
+        Estimate how much traffic flow is affected
+        by the obstruction.
 
-        road_weight = self.ROAD_WEIGHTS.get(
-            road_type,
-            1,
+        Example:
+
+        Demand = 1800 veh/hr
+        Capacity Reduction = 0.50
+
+        Affected Flow = 900 veh/hr
+        """
+
+        affected_flow = predicted_demand * capacity_reduction
+
+        return round(
+            affected_flow,
+            6,
         )
-
-        congestion_impact_score = (
-            predicted_demand * capacity_reduction * road_weight * 10000
-        )
-
-        return round(congestion_impact_score, 2)
 
     def classify_risk(
         self,
-        congestion_impact_score,
+        affected_flow,
     ):
 
-        if congestion_impact_score >= 2000:
+        if affected_flow >= 0.30:
             return "CRITICAL"
 
-        elif congestion_impact_score >= 1000:
+        elif affected_flow >= 0.20:
             return "HIGH"
 
-        elif congestion_impact_score >= 500:
+        elif affected_flow >= 0.10:
             return "MEDIUM"
 
         return "LOW"
@@ -45,13 +45,19 @@ if __name__ == "__main__":
 
     engine = CongestionEngine()
 
-    score = engine.calculate_congestion_impact(
-        predicted_demand=0.188804,
-        capacity_reduction=0.5,
-        road_type="Highway",
+    affected_flow = engine.calculate_affected_flow(
+        predicted_demand=0.404483,
+        capacity_reduction=0.50,
     )
 
-    risk = engine.classify_risk(score)
+    risk = engine.classify_risk(affected_flow)
 
-    print("Congestion Impact Score:", score)
-    print("Risk Level:", risk)
+    print(
+        "Affected Flow:",
+        affected_flow,
+    )
+
+    print(
+        "Risk Level:",
+        risk,
+    )

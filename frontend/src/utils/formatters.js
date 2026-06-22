@@ -57,5 +57,22 @@ export function getStatusColorClass(status) {
   if (val.includes('healthy') || val.includes('stable') || val.includes('normal')) {
     return 'badge-healthy';
   }
+  if (val === 'p1') return 'badge-critical';
+  if (val === 'p2') return 'badge-warning';
+  if (val === 'p3') return 'badge-info';
+  if (val === 'p4') return 'badge-healthy';
   return 'badge-info';
+}
+
+/**
+ * Format priority level to human-readable impact zone label
+ */
+export function formatPriorityLabel(priority) {
+  switch (priority) {
+    case 'P1': return 'Critical Impact Zone';
+    case 'P2': return 'High Impact Zone';
+    case 'P3': return 'Moderate Impact Zone';
+    case 'P4': return 'Routine Monitoring Zone';
+    default: return 'Routine Monitoring Zone';
+  }
 }

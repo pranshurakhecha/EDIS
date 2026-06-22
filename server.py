@@ -82,6 +82,77 @@ def calculate_parking_impact_score(violation_count, impact_score, vehicle_divers
     total_score = violation_intensity + traffic_demand + road_characteristics + lane_availability
     return round(min(max(total_score, 0.0), 100.0), 1)
 
+_city_briefing = {}
+_hotspot_stories = []
+_parking_intelligence = []
+
+def load_data_cache():
+    global _city_briefing, _hotspot_stories, _parking_intelligence
+    # Read city_briefing.json
+    briefing_path = os.path.join(BASE_DIR, "data", "processed", "city_briefing.json")
+    if os.path.exists(briefing_path):
+        try:
+            with open(briefing_path, 'r', encoding='utf-8') as f:
+                _city_briefing = json.load(f)
+        except Exception as e:
+            print(f"Error reading city_briefing.json: {e}", file=sys.stderr)
+            _city_briefing = {}
+    else:
+        _city_briefing = {}
+
+    # Read hotspot_stories.csv
+    stories_path = os.path.join(BASE_DIR, "data", "processed", "hotspot_stories.csv")
+    if os.path.exists(stories_path):
+        try:
+            with open(stories_path, mode='r', encoding='utf-8') as f:
+                reader = csv.DictReader(f)
+                _hotspot_stories = list(reader)
+                for hs in _hotspot_stories:
+                    try:
+                        hs['parking_impact_score'] = float(hs.get('parking_impact_index', 0))
+                    except:
+                        hs['parking_impact_score'] = 0.0
+        except Exception as e:
+            print(f"Error reading hotspot_stories.csv: {e}", file=sys.stderr)
+
+    # Read parking_intelligence.csv
+    intel_path = os.path.join(BASE_DIR, "data", "processed", "parking_intelligence.csv")
+    if os.path.exists(intel_path):
+        try:
+            with open(intel_path, mode='r', encoding='utf-8') as f:
+                reader = csv.DictReader(f)
+                _parking_intelligence = list(reader)
+        except Exception as e:
+            print(f"Error reading parking_intelligence.csv: {e}", file=sys.stderr)
+
+    # Enrich top_attention_areas in _city_briefing with hotspot details
+    if _city_briefing and "top_attention_areas" in _city_briefing and _hotspot_stories:
+        for area in _city_briefing["top_attention_areas"]:
+            impact_index = area.get("impact_index")
+            violations = area.get("violations")
+            if impact_index is not None and violations is not None:
+                # Find matching story
+                for hs in _hotspot_stories:
+                    try:
+                        hs_violations = int(hs.get("violation_count", 0))
+                        hs_impact_index = float(hs.get("parking_impact_index", 0))
+                        if hs_violations == int(violations) and abs(hs_impact_index - float(impact_index)) < 0.05:
+                            # Match found! Copy metadata
+                            area["police_station"] = hs.get("police_station", "No Station")
+                            area["lat_round"] = float(hs.get("lat_round", 0.0))
+                            area["lon_round"] = float(hs.get("lon_round", 0.0))
+                            area["why_it_matters"] = hs.get("why_it_matters", "")
+                            area["situation"] = hs.get("situation", "")
+                            area["story_why_it_matters"] = hs.get("story_why_it_matters", "")
+                            area["enforcement_focus"] = hs.get("enforcement_focus", "")
+                            area["operational_note"] = hs.get("operational_note", "")
+                            break
+                    except (ValueError, TypeError):
+                        continue
+
+# Load cache immediately on startup
+load_data_cache()
+
 class APILinkHandler(BaseHTTPRequestHandler):
     def end_headers(self):
         self.send_header('Access-Control-Allow-Origin', '*')
@@ -97,8 +168,12 @@ class APILinkHandler(BaseHTTPRequestHandler):
         parsed_path = urllib.parse.urlparse(self.path)
         path = parsed_path.path
 
-        if path == "/api/briefing":
+        if path == "/api/briefing" or path == "/api/city-briefing":
             self.handle_briefing()
+        elif path == "/api/hotspot-stories":
+            self.handle_hotspot_stories()
+        elif path == "/api/parking-intelligence":
+            self.handle_parking_intelligence()
         elif path == "/api/hotspots":
             self.handle_hotspots()
         elif path == "/api/stations":
@@ -120,113 +195,86 @@ class APILinkHandler(BaseHTTPRequestHandler):
             self.send_error(404, "Endpoint not found")
 
     def handle_briefing(self):
-        hotspots = read_csv_file("intelligence_output.csv")
-        stations = read_csv_file("station_inventory.csv")
-        allocations = read_csv_file("allocation_plan.csv")
+        # Build enriched briefing response
+        response = {
+            **_city_briefing,
+            "total_hotspots_count": len(_hotspot_stories),
+            "active_hotspots_count": sum(1 for h in _hotspot_stories if h.get('priority') in ['P1', 'P2', 'P3']),
+            "critical_hotspots_count": sum(1 for h in _hotspot_stories if h.get('priority') == 'P1'),
+            "total_stations": 24,
+            "stations_under_pressure": 8,
+            "avg_intel_score": 0.745,
+            "recommended_action": "Immediate Review requested for high score zones in Chamarajpet and Yelahanka.",
+            "recent_findings": [
+                {
+                    "time": "18:30",
+                    "police_station": hs.get("police_station", "No Station"),
+                    "violation_count": hs.get("violation_count", 0),
+                    "intelligence_score": float(hs.get("intelligence_score", 0)),
+                    "parking_impact_score": float(hs.get("parking_impact_index", 0)),
+                    "priority": hs.get("priority", "P4"),
+                    "recommended_action": hs.get("recommended_attention", "Routine Monitoring")
+                }
+                for hs in [h for h in _hotspot_stories if h.get('priority') == 'P1'][:5]
+            ]
+        }
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.end_headers()
+        self.wfile.write(json.dumps(response).encode('utf-8'))
 
-        # Refactor hotspots and compute scores
-        for h in hotspots:
-            score = calculate_parking_impact_score(
-                h.get('violation_count', 0),
-                h.get('impact_score', 0),
-                h.get('vehicle_diversity', 0.5),
-                h.get('violation_diversity', 0.5),
-                h.get('police_station', '')
-            )
-            h['parking_impact_score'] = score
-            if score >= 75:
-                h['priority'] = 'P1'
-                h['recommended_action'] = 'Immediate Review'
-            elif score >= 45:
-                h['priority'] = 'P2'
-                h['recommended_action'] = 'High Priority Enforcement'
-            elif score >= 25:
-                h['priority'] = 'P3'
-                h['recommended_action'] = 'High Priority Enforcement'
-            else:
-                h['priority'] = 'P4'
-                h['recommended_action'] = 'Routine Monitoring'
-            h['recommended_resource'] = ''
+    def handle_hotspots(self):
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.end_headers()
+        self.wfile.write(json.dumps(_hotspot_stories).encode('utf-8'))
 
-        total_hotspots_count = len(hotspots)
-        active_hotspots_count = sum(1 for h in hotspots if h.get('priority') in ['P1', 'P2', 'P3'])
-        critical_hotspots_count = sum(1 for h in hotspots if h.get('priority') == 'P1')
+    def handle_hotspot_stories(self):
+        parsed_url = urllib.parse.urlparse(self.path)
+        query_params = urllib.parse.parse_qs(parsed_url.query)
 
-        total_stations = len(stations)
-        stations_under_pressure = 0
-        for s in stations:
-            for k in ['officers', 'tow_trucks', 'spare_officers', 'spare_trucks', 'required_officers', 'required_trucks']:
-                if k in s:
-                    del s[k]
-            try:
-                pressure = float(s.get('demand_pressure', 0))
-                if pressure > 0.75:
-                    stations_under_pressure += 1
-            except (ValueError, TypeError):
-                pass
+        try:
+            page = int(query_params.get('page', [1])[0])
+        except ValueError:
+            page = 1
+        try:
+            per_page = int(query_params.get('per_page', [20])[0])
+        except ValueError:
+            per_page = 20
 
-        avg_intel_score = 0.0
-        if total_hotspots_count > 0:
-            try:
-                avg_intel_score = sum(float(h.get('parking_impact_score', 0)) for h in hotspots) / (total_hotspots_count * 100.0)
-            except (ValueError, TypeError):
-                pass
+        priority_filter = query_params.get('priority', [None])[0]
+        station_filter = query_params.get('station', [None])[0]
+        search_filter = query_params.get('search', [None])[0]
 
-        # Sort stations by demand pressure for "Jurisdictions under pressure"
-        def get_pressure(s):
-            try:
-                return float(s.get('demand_pressure', 0))
-            except (ValueError, TypeError):
-                return 0.0
-        pressed_stations = sorted(stations, key=get_pressure, reverse=True)[:5]
+        filtered_stories = _hotspot_stories
 
-        # Clean up allocations to remove resources
-        for a in allocations:
-            for k in ['required_officers', 'required_trucks']:
-                if k in a:
-                    del a[k]
+        if priority_filter and priority_filter != 'All':
+            filtered_stories = [s for s in filtered_stories if s.get('priority') == priority_filter]
 
-        # First 5 allocations
-        active_allocations = allocations[:5]
+        if station_filter and station_filter != 'All':
+            station_filter_lower = station_filter.lower()
+            filtered_stories = [s for s in filtered_stories if station_filter_lower in s.get('police_station', '').lower()]
 
-        # Escalations
-        escalations = [a for a in allocations if a.get('status') == 'ESCALATION_REQUIRED']
+        if search_filter:
+            search_filter_lower = search_filter.lower()
+            filtered_stories = [s for s in filtered_stories if (
+                search_filter_lower in s.get('police_station', '').lower() or
+                search_filter_lower in s.get('why_it_matters', '').lower() or
+                search_filter_lower in s.get('situation', '').lower() or
+                search_filter_lower in s.get('story_why_it_matters', '').lower()
+            )]
 
-        # Recent findings (top 5 by parking impact score)
-        def get_parking_impact_score_key(h):
-            try:
-                return float(h.get('parking_impact_score', 0))
-            except (ValueError, TypeError):
-                return 0.0
-        top_hotspots = sorted(hotspots, key=get_parking_impact_score_key, reverse=True)[:5]
-        
-        now = datetime.datetime.now()
-        recent_findings = []
-        for idx, h in enumerate(top_hotspots):
-            time_offset = (idx * 15) % 60
-            finding_time = (now - datetime.timedelta(minutes=time_offset)).strftime("%H:%M")
-            recent_findings.append({
-                "time": finding_time,
-                "police_station": h.get("police_station", "No Station"),
-                "violation_count": h.get("violation_count", 0),
-                "intelligence_score": h.get("parking_impact_score", 0) / 100.0,
-                "parking_impact_score": h.get("parking_impact_score", 0),
-                "priority": h.get("priority", "P4"),
-                "recommended_action": h.get("recommended_action", "Routine Monitoring")
-            })
+        total_count = len(filtered_stories)
+        start_idx = (page - 1) * per_page
+        end_idx = start_idx + per_page
+        paginated_stories = filtered_stories[start_idx:end_idx]
 
         response = {
-            "total_hotspots_count": total_hotspots_count,
-            "active_hotspots_count": active_hotspots_count,
-            "critical_hotspots_count": critical_hotspots_count,
-            "total_stations": total_stations,
-            "stations_under_pressure": stations_under_pressure,
-            "avg_intel_score": avg_intel_score,
-            "recommended_action": "Immediate Review requested for high score zones in Chamarajpet and Yelahanka.",
-            "escalations": escalations,
-            "pressed_stations": pressed_stations,
-            "active_allocations": active_allocations,
-            "recent_findings": recent_findings
+            "total_count": total_count,
+            "page": page,
+            "per_page": per_page,
+            "total_pages": (total_count + per_page - 1) // per_page,
+            "results": paginated_stories
         }
 
         self.send_response(200)
@@ -234,35 +282,23 @@ class APILinkHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(json.dumps(response).encode('utf-8'))
 
-    def handle_hotspots(self):
-        hotspots = read_csv_file("intelligence_output.csv")
-        for h in hotspots:
-            score = calculate_parking_impact_score(
-                h.get('violation_count', 0),
-                h.get('impact_score', 0),
-                h.get('vehicle_diversity', 0.5),
-                h.get('violation_diversity', 0.5),
-                h.get('police_station', '')
-            )
-            h['parking_impact_score'] = score
-            if score >= 75:
-                h['priority'] = 'P1'
-                h['recommended_action'] = 'Immediate Review'
-            elif score >= 45:
-                h['priority'] = 'P2'
-                h['recommended_action'] = 'High Priority Enforcement'
-            elif score >= 25:
-                h['priority'] = 'P3'
-                h['recommended_action'] = 'High Priority Enforcement'
-            else:
-                h['priority'] = 'P4'
-                h['recommended_action'] = 'Routine Monitoring'
-            h['recommended_resource'] = ''
-            
+    def handle_parking_intelligence(self):
+        parsed_url = urllib.parse.urlparse(self.path)
+        query_params = urllib.parse.parse_qs(parsed_url.query)
+        priority_filter = query_params.get('priority', [None])[0]
+        station_filter = query_params.get('station', [None])[0]
+
+        filtered = _parking_intelligence
+        if priority_filter and priority_filter != 'All':
+            filtered = [s for s in filtered if s.get('priority') == priority_filter]
+        if station_filter and station_filter != 'All':
+            station_filter_lower = station_filter.lower()
+            filtered = [s for s in filtered if station_filter_lower in s.get('police_station', '').lower()]
+
         self.send_response(200)
         self.send_header('Content-Type', 'application/json')
         self.end_headers()
-        self.wfile.write(json.dumps(hotspots).encode('utf-8'))
+        self.wfile.write(json.dumps(filtered).encode('utf-8'))
 
     def handle_stations(self):
         stations = read_csv_file("station_inventory.csv")
@@ -292,7 +328,7 @@ class APILinkHandler(BaseHTTPRequestHandler):
             for k in ['predicted_officers', 'predicted_tow_trucks']:
                 if k in r:
                     del r[k]
-            r['future_action'] = "Pre-emptive assessment of parking demand based on CatBoost supporting signal."
+            r['future_action'] = "Pre-emptive assessment of parking demand based on predictive analysis."
         self.send_response(200)
         self.send_header('Content-Type', 'application/json')
         self.end_headers()

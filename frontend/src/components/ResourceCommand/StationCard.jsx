@@ -52,13 +52,6 @@ export default function StationCard({ station }) {
             </tr>
             <tr>
               <td className="detail-metric-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <MapPin size={12} />
-                <span>Sector Hotspots</span>
-              </td>
-              <td className="detail-metric-value">{station.hotspot_count} active locations</td>
-            </tr>
-            <tr>
-              <td className="detail-metric-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <Info size={12} />
                 <span>Mitigation Category</span>
               </td>

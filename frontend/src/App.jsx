@@ -12,6 +12,7 @@ import {
   fetchStations,
   fetchAllocations,
   fetchRisk,
+  fetchCityBriefing,
   MOCK_BRIEFING,
   MOCK_HOTSPOTS,
   MOCK_STATIONS
@@ -24,6 +25,7 @@ export default function App() {
 
   // Shared Data States
   const [briefingData, setBriefingData] = useState(MOCK_BRIEFING);
+  const [cityBriefing, setCityBriefing] = useState(MOCK_BRIEFING);
   const [hotspots, setHotspots] = useState(MOCK_HOTSPOTS);
   const [stations, setStations] = useState(MOCK_STATIONS);
   const [allocations, setAllocations] = useState(MOCK_BRIEFING.active_allocations);
@@ -49,15 +51,17 @@ export default function App() {
       }
 
       // Load data (endpoints fall back to mocks internally on network error)
-      const [briefing, hs, stat, alloc, rsk] = await Promise.all([
+      const [briefing, hs, stat, alloc, rsk, cb] = await Promise.all([
         fetchBriefing(),
         fetchHotspots(),
         fetchStations(),
         fetchAllocations(),
-        fetchRisk()
+        fetchRisk(),
+        fetchCityBriefing()
       ]);
 
       setBriefingData(briefing);
+      setCityBriefing(cb);
       setHotspots(hs);
       setStations(stat);
       setAllocations(alloc);
@@ -90,7 +94,7 @@ export default function App() {
           EDIS PLATFORM ONLINE
         </div>
         <div style={{ fontSize: '12px', color: 'var(--color-text-secondary)', marginTop: '4px' }}>
-          Loading operational telemetry and predictive models...
+          Loading operational intelligence...
         </div>
       </div>
     );
@@ -105,6 +109,7 @@ export default function App() {
       {activeTab === 'CommandCenter' && (
         <CommandCenter
           briefingData={briefingData}
+          cityBriefing={cityBriefing}
           hotspots={hotspots}
           stations={stations}
           allocations={allocations}

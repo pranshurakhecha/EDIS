@@ -132,6 +132,7 @@ export default function HotspotMap({
           <div style="font-size:11px; margin-bottom:2px;"><b>Priority:</b> <span style="font-weight:700; color:${color}">${prioText}</span></div>
           <div style="font-size:11px; margin-bottom:2px;"><b>Parking Impact Score:</b> <b>${score}/100</b></div>
           <div style="font-size:11px;"><b>Violations:</b> ${count}</div>
+          ${h.why_it_matters ? `<div style="font-size:10.5px; margin-top:4px; color:#64748B; max-width:200px;">${h.why_it_matters}</div>` : ''}
         </div>`,
         { direction: 'top', offset: [0, -5] }
       );
@@ -333,6 +334,14 @@ export default function HotspotMap({
             <ShieldAlert size={12} />
             <span>Focus Overloaded</span>
           </button>
+          <button 
+            onClick={() => { setBriefedHotspot(null); if (onSelectHotspot) onSelectHotspot(null); }} 
+            className="btn-primary" 
+            style={{ padding: '6px 12px', fontSize: '11px', width: 'auto', display: 'flex', alignItems: 'center', gap: '4px', backgroundColor: '#64748B' }}
+          >
+            <X size={12} />
+            <span>Clear Selection</span>
+          </button>
         </div>
 
         {/* Priority Filter Toggles */}
@@ -394,19 +403,19 @@ export default function HotspotMap({
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
           <span style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#DC2626', display: 'inline-block' }} />
-          <span><b>P1</b>: Critical Enforcement Zone</span>
+          <b>P1</b>: Critical Impact Zone
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
           <span style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#EA580C', display: 'inline-block' }} />
-          <span><b>P2</b>: High Tactical Monitoring</span>
+          <span><b>P2</b>: High Impact Zone</span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
           <span style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#2563EB', display: 'inline-block' }} />
-          <span><b>P3</b>: Medium Cognitive Check</span>
+          <span><b>P3</b>: Moderate Impact Zone</span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
           <span style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#64748B', display: 'inline-block' }} />
-          <span><b>P4</b>: Routine Patrol</span>
+          <span><b>P4</b>: Routine Monitoring Zone</span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', borderTop: '1px solid var(--border-color)', paddingTop: '4px', marginTop: '2px' }}>
           <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#FFFFFF', border: '2px solid #1E3A5F', display: 'inline-block' }} />

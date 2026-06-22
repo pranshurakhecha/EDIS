@@ -3,35 +3,57 @@
 const BASE_URL = 'http://localhost:8000';
 
 export const MOCK_BRIEFING = {
-  total_hotspots_count: 512,
-  active_hotspots_count: 391,
-  critical_hotspots_count: 14,
-  total_stations: 24,
-  stations_under_pressure: 8,
-  avg_intel_score: 0.745,
-  recommended_action: "Immediate Review recommended for central commercial corridors.",
-  escalations: [
-    { overloaded_station: "Chamarajpet", backup_station: "Adugodi", distance: "2.14", status: "ESCALATION_REQUIRED" },
-    { overloaded_station: "Shivajinagar", backup_station: "None", distance: "0.00", status: "ESCALATION_REQUIRED" }
-  ],
-  pressed_stations: [
-    { police_station: "Chamarajpet", hotspot_count: "84", avg_score: "0.0398", demand_pressure: "1.20", status: "Overloaded" },
-    { police_station: "Adugodi", hotspot_count: "175", avg_score: "0.0284", demand_pressure: "0.88", status: "Healthy" },
-    { police_station: "Banaswadi", hotspot_count: "198", avg_score: "0.0317", demand_pressure: "0.84", status: "Healthy" },
-    { police_station: "Basavanagudi", hotspot_count: "130", avg_score: "0.0292", demand_pressure: "0.87", status: "Healthy" },
-    { police_station: "Byatarayanapura", hotspot_count: "160", avg_score: "0.0429", demand_pressure: "0.84", status: "Healthy" }
-  ],
-  active_allocations: [
-    { overloaded_station: "Chamarajpet", backup_station: "Adugodi", distance: "2.145", status: "ALLOCATED" },
-    { overloaded_station: "Basavanagudi", backup_station: "Banashankari", distance: "1.890", status: "ALLOCATED" },
-    { overloaded_station: "Banaswadi", backup_station: "Bellandur", distance: "4.312", status: "ALLOCATED" }
-  ],
-  recent_findings: [
-    { time: "18:30", police_station: "Adugodi", violation_count: "45", intelligence_score: "0.82", parking_impact_score: "82", priority: "P1", recommended_action: "Immediate Review" },
-    { time: "18:15", police_station: "Ashok Nagar", violation_count: "38", intelligence_score: "0.68", parking_impact_score: "68", priority: "P2", recommended_action: "High Priority Enforcement" },
-    { time: "18:00", police_station: "Chamarajpet", violation_count: "50", intelligence_score: "0.89", parking_impact_score: "89", priority: "P1", recommended_action: "Immediate Review" },
-    { time: "17:45", police_station: "Bellandur", violation_count: "27", intelligence_score: "0.42", parking_impact_score: "42", priority: "P3", recommended_action: "High Priority Enforcement" },
-    { time: "17:30", police_station: "Banaswadi", violation_count: "31", intelligence_score: "0.55", parking_impact_score: "55", priority: "P2", recommended_action: "High Priority Enforcement" }
+  city_summary: {
+    total_hotspots: 7814,
+    priority_1_hotspots: 783,
+    average_impact_index: 18.05
+  },
+  current_situation: "EDIS analyzed 7,814 parking hotspots across the city. 783 locations were classified as Priority 1 hotspots requiring immediate attention. The highest-impact hotspot recorded 4,411 parking violations and achieved a Parking Impact Index of 100.00.",
+  why_edis_is_concerned: "Parking violations are concentrated within a relatively small set of high-impact locations. These hotspots exhibit elevated violation density, congestion impact, and intelligence scores, indicating a greater likelihood of parking-induced traffic disruption.",
+  operational_insight: "While most hotspots fall within routine monitoring thresholds, 783 Priority 1 locations and 1,171 Priority 2 locations account for a significant share of observed parking pressure. Targeted enforcement at these locations is likely to produce the greatest operational benefit.",
+  top_attention_areas: [
+    {
+      impact_index: 100.0,
+      priority: "P1",
+      violations: 4411,
+      impact_score: 8889.0,
+      police_station: "Shivajinagar",
+      lat_round: 12.981,
+      lon_round: 77.61,
+      why_it_matters: "High concentration of parking violations | Elevated congestion impact detected | High-priority enforcement zone | Multiple vehicle categories involved",
+      situation: "Parking activity remains within routine monitoring thresholds.",
+      story_why_it_matters: "High violation concentration, Elevated congestion impact, Multiple vehicle categories involved",
+      enforcement_focus: "Immediate field verification and targeted parking enforcement.",
+      operational_note: "This hotspot ranks among the highest parking-induced congestion risks identified by EDIS."
+    },
+    {
+      impact_index: 91.72,
+      priority: "P1",
+      violations: 3745,
+      impact_score: 6213.0,
+      police_station: "City Market",
+      lat_round: 12.964,
+      lon_round: 77.577,
+      why_it_matters: "High concentration of parking violations | Elevated congestion impact detected | High-priority enforcement zone | Multiple vehicle categories involved",
+      situation: "Parking activity remains within routine monitoring thresholds.",
+      story_why_it_matters: "High violation concentration, Elevated congestion impact, Multiple vehicle categories involved",
+      enforcement_focus: "Immediate field verification and targeted parking enforcement.",
+      operational_note: "This hotspot ranks among the highest parking-induced congestion risks identified by EDIS."
+    },
+    {
+      impact_index: 88.33,
+      priority: "P1",
+      violations: 3343,
+      impact_score: 3769.0,
+      police_station: "HAL Old Airport",
+      lat_round: 12.934,
+      lon_round: 77.691,
+      why_it_matters: "High concentration of parking violations | Elevated congestion impact detected | High-priority enforcement zone | Multiple vehicle categories involved",
+      situation: "Parking activity remains within routine monitoring thresholds.",
+      story_why_it_matters: "High violation concentration, Elevated congestion impact, Multiple vehicle categories involved",
+      enforcement_focus: "Immediate field verification and targeted parking enforcement.",
+      operational_note: "This hotspot ranks among the highest parking-induced congestion risks identified by EDIS."
+    }
   ]
 };
 
@@ -55,11 +77,11 @@ export const MOCK_STATIONS = [
 ];
 
 export const MOCK_RISK = [
-  { police_station: "Chamarajpet", avg_risk: "0.0412", overload_risk: "0.154", predicted_status: "OVERLOADED", future_action: "Pre-emptive assessment of parking demand based on CatBoost supporting signal." },
-  { police_station: "Adugodi", avg_risk: "0.0275", overload_risk: "0.068", predicted_status: "HEALTHY", future_action: "Pre-emptive assessment of parking demand based on CatBoost supporting signal." },
-  { police_station: "Basavanagudi", avg_risk: "0.0310", overload_risk: "0.082", predicted_status: "HEALTHY", future_action: "Pre-emptive assessment of parking demand based on CatBoost supporting signal." },
-  { police_station: "Banaswadi", avg_risk: "0.0384", overload_risk: "0.095", predicted_status: "HEALTHY", future_action: "Pre-emptive assessment of parking demand based on CatBoost supporting signal." },
-  { police_station: "Ashok Nagar", avg_risk: "0.0245", overload_risk: "0.034", predicted_status: "HEALTHY", future_action: "Pre-emptive assessment of parking demand based on CatBoost supporting signal." }
+  { police_station: "Chamarajpet", avg_risk: "0.0412", overload_risk: "0.154", predicted_status: "OVERLOADED", future_action: "Pre-emptive assessment of parking demand based on predictive analysis." },
+  { police_station: "Adugodi", avg_risk: "0.0275", overload_risk: "0.068", predicted_status: "HEALTHY", future_action: "Pre-emptive assessment of parking demand based on predictive analysis." },
+  { police_station: "Basavanagudi", avg_risk: "0.0310", overload_risk: "0.082", predicted_status: "HEALTHY", future_action: "Pre-emptive assessment of parking demand based on predictive analysis." },
+  { police_station: "Banaswadi", avg_risk: "0.0384", overload_risk: "0.095", predicted_status: "HEALTHY", future_action: "Pre-emptive assessment of parking demand based on predictive analysis." },
+  { police_station: "Ashok Nagar", avg_risk: "0.0245", overload_risk: "0.034", predicted_status: "HEALTHY", future_action: "Pre-emptive assessment of parking demand based on predictive analysis." }
 ];
 
 export async function fetchBriefing() {
@@ -114,6 +136,34 @@ export async function fetchRisk() {
   } catch (err) {
     console.warn("Using mock risk data due to error:", err);
     return MOCK_RISK;
+  }
+}
+
+export async function fetchCityBriefing() {
+  try {
+    const res = await fetch(`${BASE_URL}/api/city-briefing`);
+    if (!res.ok) throw new Error('API response not OK');
+    return await res.json();
+  } catch (err) {
+    console.warn("Using mock city briefing data due to error:", err);
+    return MOCK_BRIEFING;
+  }
+}
+
+export async function fetchHotspotStories(filters = {}) {
+  try {
+    const params = new URLSearchParams();
+    if (filters.priority) params.set('priority', filters.priority);
+    if (filters.station) params.set('station', filters.station);
+    if (filters.search) params.set('search', filters.search);
+    const url = `${BASE_URL}/api/hotspot-stories${params.toString() ? '?' + params.toString() : ''}`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('API response not OK');
+    const data = await res.json();
+    return data.results || data;
+  } catch (err) {
+    console.warn("Using empty hotspot stories due to error:", err);
+    return [];
   }
 }
 

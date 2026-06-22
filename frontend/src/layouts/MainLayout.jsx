@@ -13,7 +13,7 @@ export default function MainLayout({ activeTab, setActiveTab, isBackendConnected
     { id: 'CommandCenter', label: 'Command Center', icon: Shield, desc: 'City Congestion Briefing' },
     { id: 'HotspotIntelligence', label: 'Hotspot Intelligence', icon: MapPin, desc: 'Prioritized Violation Sectors' },
     { id: 'ResourceCommand', label: 'Resource Command', icon: Users, desc: 'Sector Flow Capacity & Load' },
-    { id: 'PredictiveRisk', label: 'Predictive Risk', icon: TrendingUp, desc: 'CatBoost Supporting Forecasts' },
+    { id: 'PredictiveRisk', label: 'Congestion Forecast', icon: TrendingUp, desc: 'Congestion Risk Forecast' },
     { id: 'LiveAnalysis', label: 'Live Incident Analysis', icon: Cpu, desc: 'Explainable Impact Assessment' }
   ];
 
@@ -63,7 +63,7 @@ export default function MainLayout({ activeTab, setActiveTab, isBackendConnected
               {menuItems.find(i => i.id === activeTab)?.label.toUpperCase()}
             </h1>
             <span className="navbar-subtitle">
-              EDIS Enforcement Decision Support System
+              EDIS Enforcement Decision Intelligence System
             </span>
           </div>
           <div className="system-status">
@@ -72,7 +72,7 @@ export default function MainLayout({ activeTab, setActiveTab, isBackendConnected
               style={{ backgroundColor: isBackendConnected ? 'var(--color-healthy)' : 'var(--color-critical)' }} 
             />
             <span>
-              {isBackendConnected ? 'TELEMETRY CONNECTED (LOCAL_PORT_8000)' : 'OFFLINE MODE (FALLBACK MOCK ACTIVE)'}
+              {isBackendConnected ? 'SYSTEM CONNECTED' : 'OFFLINE MODE (DEMO DATA)'}
             </span>
           </div>
         </header>

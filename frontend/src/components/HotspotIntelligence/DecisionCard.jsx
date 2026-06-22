@@ -61,7 +61,7 @@ export default function DecisionCard({ hotspot, title = "Tactical Sector Decisio
           </div>
           <ul style={{ paddingLeft: '16px', margin: 0, fontSize: '12.5px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
             <li>• <b>Violation Intensity</b>: {scoreObj.breakdown.violationIntensity}/30 points ({violation_count} active infractions).</li>
-            <li>• <b>Predicted Demand Pressure</b>: {scoreObj.breakdown.trafficDemand}/30 points (CatBoost pipeline supporting signal).</li>
+            <li>• <b>Predicted Demand Pressure</b>: {scoreObj.breakdown.trafficDemand}/30 points (Traffic demand analysis).</li>
             <li>• <b>Road Characteristics</b>: {scoreObj.breakdown.roadCharacteristics}/20 points (Sector classification layout).</li>
             <li>• <b>Lane Availability</b>: {scoreObj.breakdown.laneAvailability}/20 points (Blockage severity coefficient).</li>
           </ul>

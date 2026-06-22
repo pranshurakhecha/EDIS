@@ -1,14 +1,11 @@
 import React, { useMemo } from 'react';
-import BriefingCard from '../components/CommandCenter/BriefingCard';
-import { KPIGrid, KPIBlock } from '../components/CommandCenter/KPIBlock';
 import HotspotMap from '../components/CommandCenter/HotspotMap';
-import TimelineFeed from '../components/CommandCenter/TimelineFeed';
-import { formatCongestionPressure, formatPriority } from '../utils/formatters';
-import { calculateParkingImpactScore, getExpectedTrafficImpactIfIgnored } from '../utils/calculations';
-import { ShieldAlert, Clock, AlertTriangle, ListFilter, AlertCircle, CheckCircle2, Info, BookOpen } from 'lucide-react';
+import { formatPriorityLabel } from '../utils/formatters';
+import { AlertTriangle, MapPin, FileText, Eye, Info } from 'lucide-react';
 
 export default function CommandCenter({ 
   briefingData, 
+  cityBriefing,
   hotspots, 
   stations, 
   allocations,
@@ -16,241 +13,161 @@ export default function CommandCenter({
   selectedHotspot,
   onNavigateToTab
 }) {
-  const overloadedCount = briefingData.stations_under_pressure || 0;
+  // Use city briefing data (from city_briefing.json via backend)
+  const situation = cityBriefing?.current_situation || 'Loading city situation...';
+  const concerns = cityBriefing?.why_edis_is_concerned || 'Loading intelligence assessment...';
+  const operationalInsight = cityBriefing?.operational_insight || 'Loading operational insight...';
+  const topAreas = cityBriefing?.top_attention_areas || [];
+  const citySummary = cityBriefing?.city_summary || {};
 
-  // Compute Parking Impact Score for all hotspots and sort them
+  // Compute scored hotspots for map (use parking_impact_index from backend if available)
   const hotspotsWithScore = useMemo(() => {
-    return hotspots.map(h => {
-      const scoreObj = calculateParkingImpactScore(
-        h.violation_count,
-        h.parking_impact_score || h.impact_score || h.intelligence_score,
-        h.vehicle_diversity,
-        h.violation_diversity,
-        h.police_station
-      );
-      return {
-        ...h,
-        parking_impact_score: scoreObj.totalScore,
-        scoreBreakdown: scoreObj.breakdown
-      };
-    }).sort((a, b) => b.parking_impact_score - a.parking_impact_score);
+    return hotspots.map(h => ({
+      ...h,
+      parking_impact_score: parseFloat(h.parking_impact_index || h.parking_impact_score || h.impact_score || 0)
+    })).sort((a, b) => b.parking_impact_score - a.parking_impact_score);
   }, [hotspots]);
-
-  // Determine active selected hotspot
-  const activeSelected = useMemo(() => {
-    if (!selectedHotspot && hotspotsWithScore.length > 0) {
-      return hotspotsWithScore[0];
-    }
-    // Find selectedHotspot in our hotspotsWithScore to have breakdown details
-    if (selectedHotspot) {
-      const found = hotspotsWithScore.find(h => h.police_station === selectedHotspot.police_station && h.lat_round === selectedHotspot.lat_round);
-      if (found) return found;
-    }
-    return selectedHotspot;
-  }, [selectedHotspot, hotspotsWithScore]);
-
-  // City-wide average Parking Impact Score
-  const avgParkingImpactScore = useMemo(() => {
-    if (hotspotsWithScore.length === 0) return 0;
-    const sum = hotspotsWithScore.reduce((acc, curr) => acc + curr.parking_impact_score, 0);
-    return Math.round(sum / hotspotsWithScore.length);
-  }, [hotspotsWithScore]);
-
-  const mostCriticalSector = useMemo(() => {
-    if (hotspotsWithScore.length > 0) {
-      return `${hotspotsWithScore[0].police_station}`;
-    }
-    return 'Shivajinagar';
-  }, [hotspotsWithScore]);
-
-  // Top 3 hotspots for quick selection list
-  const topSectors = useMemo(() => {
-    return hotspotsWithScore.slice(0, 3).map((h, index) => {
-      return {
-        sector: h.police_station,
-        score: h.parking_impact_score,
-        violations: h.violation_count,
-        priority: h.priority,
-        action: h.recommended_action || "Immediate Review",
-        h: h
-      };
-    });
-  }, [hotspotsWithScore]);
-
-  // Expected outcome and impact description
-  const expectedImpactIfIgnoredText = useMemo(() => {
-    if (!activeSelected) return "Select a hotspot to view expected traffic impact.";
-    return getExpectedTrafficImpactIfIgnored(activeSelected.priority);
-  }, [activeSelected]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       
-      {/* Top Section: Operational Story layout */}
-      <div style={{ display: 'grid', gridTemplateColumns: '7fr 5fr', gap: '24px' }}>
-        
-        {/* Left Card: Current City Status & Prioritization Answers */}
-        <div className="card" style={{ borderLeft: '4px solid var(--color-primary)' }}>
-          <div className="card-header" style={{ marginBottom: '12px', paddingBottom: '8px' }}>
-            <h3 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <ShieldAlert size={15} />
-              <span>CONGESTION STATUS & PRIORITIZATION INTELLIGENCE</span>
-            </h3>
-          </div>
-          
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginBottom: '16px' }}>
-            <div style={{ padding: '10px 14px', backgroundColor: 'var(--bg-app)', borderRadius: '4px' }}>
-              <div style={{ fontSize: '10px', color: 'var(--color-text-secondary)', fontWeight: 'bold', textTransform: 'uppercase' }}>Avg Parking Impact</div>
-              <strong style={{ fontSize: '16px', color: avgParkingImpactScore > 75 ? 'var(--color-critical)' : 'var(--color-warning)' }}>
-                {avgParkingImpactScore}/100
-              </strong>
+      {/* ═══ SECTION 1: CURRENT CITY SITUATION ═══ */}
+      <div className="briefing-box" style={{ borderLeftColor: '#1E3A5F' }}>
+        <div className="briefing-title" style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#1E3A5F' }}>
+          <FileText size={16} style={{ color: '#1E3A5F' }} />
+          <span>CURRENT CITY SITUATION</span>
+        </div>
+        <p className="briefing-text" style={{ fontSize: '15px', lineHeight: 1.7 }}>
+          {situation}
+        </p>
+        {citySummary.total_hotspots && (
+          <div style={{ display: 'flex', gap: '24px', marginTop: '16px', paddingTop: '16px', borderTop: '1px solid var(--border-color)', flexWrap: 'wrap' }}>
+            <div style={{ padding: '10px 16px', backgroundColor: 'var(--color-critical-bg)', borderRadius: '4px', border: '1px solid rgba(220,38,38,0.15)' }}>
+              <div style={{ fontSize: '10px', color: 'var(--color-text-secondary)', fontWeight: 'bold', textTransform: 'uppercase' }}>Total hotspots</div>
+              <strong style={{ fontSize: '18px', color: 'var(--color-primary)' }}>{citySummary.total_hotspots?.toLocaleString()}</strong>
             </div>
+            <div style={{ padding: '10px 16px', backgroundColor: 'var(--color-critical-bg)', borderRadius: '4px', border: '1px solid rgba(220,38,38,0.15)' }}>
+              <div style={{ fontSize: '10px', color: 'var(--color-text-secondary)', fontWeight: 'bold', textTransform: 'uppercase' }}>Critical hotspots (P1)</div>
+              <strong style={{ fontSize: '18px', color: 'var(--color-critical)' }}>{citySummary.priority_1_hotspots?.toLocaleString()}</strong>
+            </div>
+            <div style={{ padding: '10px 16px', backgroundColor: 'var(--color-warning-bg)', borderRadius: '4px', border: '1px solid rgba(234,88,12,0.15)' }}>
+              <div style={{ fontSize: '10px', color: 'var(--color-text-secondary)', fontWeight: 'bold', textTransform: 'uppercase' }}>Average impact index</div>
+              <strong style={{ fontSize: '18px', color: 'var(--color-warning)' }}>{citySummary.average_impact_index}</strong>
+            </div>
+            <div style={{ padding: '10px 16px', backgroundColor: 'var(--color-info-bg)', borderRadius: '4px', border: '1px solid rgba(37,99,235,0.15)' }}>
+              <div style={{ fontSize: '10px', color: 'var(--color-text-secondary)', fontWeight: 'bold', textTransform: 'uppercase' }}>Stations under pressure</div>
+              <strong style={{ fontSize: '18px', color: 'var(--color-info)' }}>{briefingData?.stations_under_pressure || 0}</strong>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* ═══ SECTION 2: WHY EDIS IS CONCERNED ═══ */}
+      <div className="briefing-box" style={{ borderLeftColor: '#DC2626' }}>
+        <div className="briefing-title" style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#DC2626' }}>
+          <AlertTriangle size={16} style={{ color: '#DC2626' }} />
+          <span>WHY EDIS IS CONCERNED</span>
+        </div>
+        <p className="briefing-text" style={{ fontSize: '14px', lineHeight: 1.7, color: 'var(--color-text)' }}>
+          {concerns}
+        </p>
+      </div>
+
+      {/* ═══ SECTION 3: TOP ATTENTION AREAS ═══ */}
+      <div className="card">
+        <div className="card-header" style={{ marginBottom: '12px', paddingBottom: '8px' }}>
+          <h3 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <Eye size={15} style={{ color: 'var(--color-warning)' }} />
+            <span>TOP ATTENTION AREAS</span>
+          </h3>
+          <span style={{ fontSize: '11px', color: 'var(--color-text-secondary)', fontWeight: 600 }}>Ranked by parking impact index</span>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          {topAreas.slice(0, 5).map((area, idx) => {
+            const priorityLabel = formatPriorityLabel(area.priority);
+            const borderColor = area.priority === 'P1' ? 'var(--color-critical)' : area.priority === 'P2' ? 'var(--color-warning)' : 'var(--color-info)';
             
-            <div style={{ padding: '10px 14px', backgroundColor: 'var(--bg-app)', borderRadius: '4px' }}>
-              <div style={{ fontSize: '10px', color: 'var(--color-text-secondary)', fontWeight: 'bold', textTransform: 'uppercase' }}>Highest-Impact Sector</div>
-              <strong style={{ fontSize: '16px', color: 'var(--color-primary)' }}>{mostCriticalSector}</strong>
-            </div>
- 
-            <div style={{ padding: '10px 14px', backgroundColor: 'var(--bg-app)', borderRadius: '4px' }}>
-              <div style={{ fontSize: '10px', color: 'var(--color-text-secondary)', fontWeight: 'bold', textTransform: 'uppercase' }}>Overloaded Sectors</div>
-              <strong style={{ fontSize: '16px', color: overloadedCount > 0 ? 'var(--color-critical)' : 'var(--color-healthy)' }}>
-                {overloadedCount} Districts
-              </strong>
-            </div>
- 
-            <div style={{ padding: '10px 14px', backgroundColor: 'var(--bg-app)', borderRadius: '4px' }}>
-              <div style={{ fontSize: '10px', color: 'var(--color-text-secondary)', fontWeight: 'bold', textTransform: 'uppercase' }}>Recommended Response</div>
-              <strong style={{ fontSize: '15px', color: activeSelected && activeSelected.priority === 'P1' ? 'var(--color-critical)' : 'var(--color-warning)' }}>
-                {activeSelected ? formatPriority(activeSelected.priority) : "Routine Monitoring"}
-              </strong>
-            </div>
-          </div>
- 
-          {/* Answer Panel to the 3 Core Questions */}
-          {activeSelected && (
-            <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: '12px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              
-              {/* Question 1: What is the highest-impact hotspot? */}
-              <div>
-                <span style={{ fontSize: '11px', color: 'var(--color-primary)', fontWeight: 'bold', textTransform: 'uppercase', display: 'block' }}>
-                  1. Current Selected Hotspot
-                </span>
-                <span style={{ fontSize: '13px', fontWeight: 600 }}>
-                  {activeSelected.police_station} Sector (GPS: {parseFloat(activeSelected.lat_round).toFixed(3)}, {parseFloat(activeSelected.lon_round).toFixed(3)}) — Parking Impact Score: <span style={{ color: 'var(--color-critical)' }}>{activeSelected.parking_impact_score}/100</span>
-                </span>
-              </div>
- 
-              {/* Question 2: Why are they important? (Explanation Panel) */}
-              <div style={{ padding: '10px 12px', backgroundColor: 'var(--color-info-bg)', border: '1px solid rgba(37, 99, 235, 0.1)', borderRadius: '4px' }}>
-                <span style={{ fontSize: '11px', color: 'var(--color-info)', fontWeight: 'bold', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '4px' }}>
-                  <Info size={12} />
-                  <span>2. Why was this hotspot prioritized?</span>
-                </span>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px', fontSize: '11.5px' }}>
-                  <div>• Violation Intensity: <b>{activeSelected.scoreBreakdown?.violationIntensity}/30</b></div>
-                  <div>• Predicted Demand: <b>{activeSelected.scoreBreakdown?.trafficDemand}/30</b></div>
-                  <div>• Road Class: <b>{activeSelected.scoreBreakdown?.roadCharacteristics}/20</b></div>
-                  <div>• Lane Availability: <b>{activeSelected.scoreBreakdown?.laneAvailability}/20</b></div>
-                </div>
-              </div>
- 
-              {/* Question 3: What traffic impact is expected if ignored? */}
-              <div>
-                <span style={{ fontSize: '11px', color: 'var(--color-warning)', fontWeight: 'bold', textTransform: 'uppercase', display: 'block' }}>
-                  3. Expected Traffic Impact if Ignored
-                </span>
-                <p style={{ fontSize: '12.5px', lineHeight: 1.4, color: 'var(--color-text)', marginTop: '2px' }}>
-                  {expectedImpactIfIgnoredText}
-                </p>
-              </div>
- 
-            </div>
-          )}
-        </div>
- 
-        {/* Right Card: High-Impact Hotspots List */}
-        <div className="card" style={{ borderLeft: '4px solid var(--color-warning)' }}>
-          <div className="card-header" style={{ marginBottom: '12px', paddingBottom: '8px' }}>
-            <h3 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <AlertCircle size={15} style={{ color: 'var(--color-warning)' }} />
-              <span>HIGHEST-IMPACT PARKING HOTSPOTS</span>
-            </h3>
-            <span style={{ fontSize: '11px', color: 'var(--color-text-secondary)', fontWeight: 600 }}>Top 3 Ranked</span>
-          </div>
- 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            {topSectors.map((s, idx) => {
-              const isSelected = activeSelected && s.sector === activeSelected.police_station && s.h.lat_round === activeSelected.lat_round;
-              return (
-                <div 
-                  key={idx} 
-                  className="clickable"
-                  onClick={() => onSelectHotspot(s.h)}
-                  style={{ 
-                    padding: '10px 12px', 
-                    backgroundColor: isSelected ? 'var(--color-info-bg)' : 'var(--bg-app)', 
-                    borderRadius: '4px',
-                    border: isSelected ? '1.5px solid var(--color-info)' : '1px solid var(--border-color)',
+            return (
+              <div 
+                key={idx}
+                style={{ 
+                  padding: '14px 18px', 
+                  backgroundColor: 'var(--bg-app)', 
+                  borderRadius: '6px',
+                  borderLeft: `4px solid ${borderColor}`,
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center'
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                  <div style={{
+                    width: '32px',
+                    height: '32px',
+                    borderRadius: '50%',
+                    backgroundColor: borderColor,
+                    color: '#FFFFFF',
+                    fontSize: '13px',
+                    fontWeight: 'bold',
                     display: 'flex',
-                    justifyContent: 'space-between',
                     alignItems: 'center',
-                    fontSize: '12.5px'
-                  }}
-                >
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <strong style={{ color: 'var(--color-primary)' }}>#{idx + 1} {s.sector}</strong>
-                      <span className={`badge ${s.priority === 'P1' ? 'badge-critical' : 'badge-warning'}`} style={{ fontSize: '9px', padding: '1px 4px' }}>
-                        Score: {s.score}
-                      </span>
-                    </div>
-                    <span style={{ fontSize: '11.5px', color: 'var(--color-text-secondary)' }}>
-                      Response: {formatPriority(s.priority)}
-                    </span>
+                    justifyContent: 'center'
+                  }}>
+                    #{idx + 1}
                   </div>
-                  <div style={{ textAlign: 'right', fontSize: '11.5px' }}>
-                    <strong style={{ display: 'block', color: 'var(--color-primary)' }}>{s.violations} Infractions</strong>
-                    <span style={{ color: 'var(--color-text-secondary)' }}>Lat: {parseFloat(s.h.lat_round).toFixed(3)}</span>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: '13.5px', color: 'var(--color-primary)' }}>
+                      {area.police_station || priorityLabel}
+                    </div>
+                    <div style={{ fontSize: '12px', color: 'var(--color-text-secondary)', marginTop: '2px' }}>
+                      {area.violations?.toLocaleString()} violations recorded · {priorityLabel}
+                    </div>
+                    {area.situation && (
+                      <div style={{ fontSize: '11.5px', color: 'var(--color-text-secondary)', marginTop: '4px', fontStyle: 'italic' }}>
+                        {area.situation}
+                      </div>
+                    )}
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        </div>
- 
-      </div>
- 
-      {/* 2. Map and Alert Feed layout */}
-      <div className="grid-main-side">
-        {/* Left: Map Console */}
-        <div className="card" style={{ padding: 0, height: '480px', overflow: 'hidden' }}>
-          <HotspotMap
-            hotspots={hotspotsWithScore}
-            stations={stations}
-            allocations={allocations}
-            selectedHotspot={activeSelected}
-            onSelectHotspot={onSelectHotspot}
-            pageType="CommandCenter"
-          />
-        </div>
- 
-        {/* Right: Tactical Radio Log Feed */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', height: '480px', overflowY: 'auto' }}>
-          
-          <div className="card" style={{ flexGrow: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-            <div className="card-header" style={{ marginBottom: '10px' }}>
-              <span className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <Clock size={14} />
-                <span>TACTICAL CONGESTION LOG</span>
-              </span>
-            </div>
-            <div style={{ flexGrow: 1, overflowY: 'auto', paddingRight: '4px' }}>
-              <TimelineFeed findings={briefingData.recent_findings} />
-            </div>
-          </div>
- 
+                <div style={{ display: 'flex', gap: '20px', alignItems: 'center' }}>
+                  <div style={{ textAlign: 'right' }}>
+                    <div style={{ fontSize: '10px', color: 'var(--color-text-secondary)', fontWeight: 600, textTransform: 'uppercase' }}>Impact index</div>
+                    <strong style={{ fontSize: '16px', color: borderColor }}>{area.impact_index}</strong>
+                  </div>
+                  <span className={`badge ${area.priority === 'P1' ? 'badge-critical' : 'badge-warning'}`} style={{ fontSize: '10px' }}>
+                    {area.priority}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
+
+      {/* ═══ SECTION 4: CITY MAP ═══ */}
+      <div className="card" style={{ padding: 0, height: '500px', overflow: 'hidden' }}>
+        <HotspotMap
+          hotspots={hotspotsWithScore}
+          stations={stations}
+          allocations={allocations}
+          selectedHotspot={selectedHotspot}
+          onSelectHotspot={onSelectHotspot}
+          pageType="CommandCenter"
+        />
+      </div>
+
+      {/* ═══ SECTION 5: OPERATIONAL INSIGHT ═══ */}
+      <div className="briefing-box" style={{ borderLeftColor: '#16A34A' }}>
+        <div className="briefing-title" style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#16A34A' }}>
+          <Info size={16} style={{ color: '#16A34A' }} />
+          <span>OPERATIONAL INSIGHT</span>
+        </div>
+        <p className="briefing-text" style={{ fontSize: '14px', lineHeight: 1.7 }}>
+          {operationalInsight}
+        </p>
+      </div>
+
     </div>
   );
 }

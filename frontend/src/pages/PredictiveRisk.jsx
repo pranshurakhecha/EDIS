@@ -90,7 +90,7 @@ export default function PredictiveRisk() {
           <div className="briefing-section" style={{ gridColumn: 'span 2' }}>
             <div className="briefing-section-title">Forecast Methodology Context</div>
             <div className="briefing-text" style={{ color: 'var(--color-text-secondary)' }}>
-              Note: This forecast utilizes predictions from the CatBoost demand prediction pipeline as a supporting signal alongside historical patterns and road telemetry, rather than as a standalone forecasting tool.
+              Note: This forecast utilizes predictions from the congestion demand analysis pipeline as a supporting signal alongside historical patterns and road characteristics, rather than as a standalone forecasting tool.
             </div>
           </div>
         </div>
@@ -104,7 +104,7 @@ export default function PredictiveRisk() {
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <BadgeAlert size={16} style={{ color: 'var(--color-critical)' }} />
             <h3 style={{ fontSize: '13.5px', fontWeight: 'bold', textTransform: 'uppercase', color: 'var(--color-primary)' }}>
-              TOP FUTURE RISKS (TOP 5 RANKED)
+              TOP CONGESTION RISK AREAS
             </h3>
           </div>
 
@@ -136,7 +136,7 @@ export default function PredictiveRisk() {
                     </span>
                   </div>
                   <div style={{ fontSize: '12px', color: 'var(--color-text-secondary)', marginTop: '2px' }}>
-                    <b>Supporting Signal:</b> CatBoost demand forecast signal indicates elevated parking intensity.
+                    <b>Supporting Signal:</b> Congestion demand forecast indicates elevated parking intensity.
                   </div>
                   <div style={{ fontSize: '12px', color: 'var(--color-primary)', fontWeight: 600, marginTop: '2px' }}>
                     <b>Directive:</b> {riskPercent > 10 ? 'Immediate Review' : 'Routine Monitoring'}

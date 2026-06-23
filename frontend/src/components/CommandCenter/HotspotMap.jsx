@@ -151,7 +151,7 @@ export default function HotspotMap({
     if (selectedCoords) {
       L.circleMarker([selectedCoords.lat, selectedCoords.lng], {
         radius: 6,
-        fillColor: '#2563EB',
+        fillColor: '#E11D48',
         color: '#FFFFFF',
         weight: 1.5,
         fillOpacity: 1.0
@@ -165,29 +165,29 @@ export default function HotspotMap({
         // Draw sector focus ring (250m)
         L.circle([lat, lon], {
           radius: 250,
-          color: '#2563EB',
-          fillColor: '#2563EB',
-          weight: 2,
-          opacity: 0.8,
+          color: '#E11D48',
+          fillColor: '#E11D48',
+          weight: 3,
+          opacity: 0.9,
           fillOpacity: 0.05,
-          dashArray: '4, 4'
+          dashArray: '5, 5'
         }).addTo(activeGroup);
 
         // Also draw lines connecting constituent locations to center if any
         if (selectedHotspot.constituent_locations) {
           selectedHotspot.constituent_locations.forEach(loc => {
             L.polyline([[lat, lon], [loc.lat, loc.lon]], {
-              color: '#2563EB',
-              weight: 1,
-              opacity: 0.5
+              color: '#E11D48',
+              weight: 1.5,
+              opacity: 0.6
             }).addTo(activeGroup);
 
             L.circleMarker([loc.lat, loc.lon], {
               radius: 4,
-              fillColor: '#2563EB',
+              fillColor: '#E11D48',
               color: '#FFFFFF',
               weight: 1,
-              fillOpacity: 0.7
+              fillOpacity: 0.8
             }).addTo(activeGroup);
           });
         }

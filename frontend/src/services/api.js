@@ -133,7 +133,18 @@ export async function fetchForecast(params) {
       probability: 0.0,
       confidence: "LOW",
       target_window: "N/A",
-      features: {}
+      features: {},
+      operational_brief: {
+        priority: "LOW",
+        priorityColor: "var(--color-healthy)",
+        priorityExplanation: "• Offline fallback active.",
+        expectedRange: "0",
+        primaryViolation: "Wrong Parking",
+        peakWindow: "N/A",
+        forecastWindow: "N/A",
+        confidence: "LOW",
+        reason: "Offline fallback mode."
+      }
     };
   }
 }

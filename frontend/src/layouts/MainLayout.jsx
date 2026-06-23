@@ -31,11 +31,11 @@ export default function MainLayout({ activeTab, isBackendConnected, children }) 
           <div style={{ padding: '16px 12px', fontSize: '11px', color: 'var(--color-text-secondary)' }}>
             <div style={{ fontWeight: 'bold', marginBottom: '8px', textTransform: 'uppercase' }}>Workflow Sequence</div>
             <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <li>📍 1. Select Location</li>
-              <li>📊 2. Historical Intelligence</li>
-              <li>⚡ 3. Forecast Assessment</li>
-              <li>🔮 4. Forecast Explanation</li>
-              <li>🔥 5. Citywide Context</li>
+              <li>📍 1. Select Sector</li>
+              <li>⚡ 2. Operational Action Brief</li>
+              <li>🔮 3. Forecast Intelligence</li>
+              <li>📊 4. Historical Evidence</li>
+              <li>⚙️ 5. Technical Audit</li>
             </ul>
           </div>
         </nav>

@@ -25,7 +25,8 @@ export default function App() {
   const [hotspots, setHotspots] = useState([]);
 
   // Selection state shared between CommandCenter map and other screens
-  const [selectedHotspot, setSelectedHotspot] = useState(null);
+  const [selectedSector, setSelectedSector] = useState(null);
+  const [isInitialLoad, setIsInitialLoad] = useState(true);
 
   // Probe backend on mount
   useEffect(() => {
@@ -60,8 +61,14 @@ export default function App() {
 
       // Try to preserve selection if possible, otherwise set first
       if (hs.length > 0) {
-        setSelectedHotspot(prev => {
-          if (!prev) return hs[0];
+        setSelectedSector(prev => {
+          if (prev === null) {
+            if (isInitialLoad) {
+              setIsInitialLoad(false);
+              return hs[0];
+            }
+            return null;
+          }
           const matched = hs.find(h => h.police_station === prev.police_station);
           return matched || hs[0];
         });
@@ -107,7 +114,7 @@ export default function App() {
             ⚙️ Spatial-Temporal Intelligence Engine
           </span>
           <span style={{ fontSize: '11px', color: 'var(--color-text-secondary)', backgroundColor: 'var(--bg-app)', padding: '2px 6px', borderRadius: '4px' }}>
-            Dataset-Derived Priorities
+            Active Sector Intelligence
           </span>
         </div>
         
@@ -141,8 +148,8 @@ export default function App() {
         briefingData={briefingData}
         cityBriefing={cityBriefing}
         hotspots={hotspots}
-        selectedHotspot={selectedHotspot}
-        onSelectHotspot={setSelectedHotspot}
+        selectedSector={selectedSector}
+        onSelectSector={setSelectedSector}
         onNavigateToTab={setActiveTab}
         selectedHour={selectedHour}
         selectedWeather={selectedWeather}

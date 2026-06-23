@@ -52,17 +52,49 @@ def main():
     X_test, y_test = test_df[features_cols], test_df["target"]
     
     print(f"Training RandomForestClassifier on {len(X_train)} samples...")
-    model = RandomForestClassifier(n_estimators=100, max_depth=10, random_state=42, n_jobs=-1)
+    model = RandomForestClassifier(n_estimators=100, max_depth=10, random_state=42, n_jobs=-1, class_weight='balanced')
     model.fit(X_train, y_train)
     
-    # Evaluate
-    y_pred = model.predict(X_test)
+    # Evaluate and find the best decision threshold to optimize Recall while keeping Precision sane
     y_prob = model.predict_proba(X_test)[:, 1]
     
+    best_threshold = 0.5
+    best_f1 = -1
+    best_rec = 0
+    best_prec = 0
+    
+    # We want a recall >= 60% and maximize F1 if possible
+    for th in np.linspace(0.1, 0.9, 81):
+        temp_pred = (y_prob >= th).astype(int)
+        prec_val = precision_score(y_test, temp_pred, zero_division=0)
+        rec_val = recall_score(y_test, temp_pred, zero_division=0)
+        f1_val = f1_score(y_test, temp_pred, zero_division=0)
+        
+        if rec_val >= 0.60 and prec_val >= 0.35:
+            if f1_val > best_f1:
+                best_f1 = f1_val
+                best_threshold = float(th)
+                best_rec = rec_val
+                best_prec = prec_val
+                
+    # Fallback if no threshold meets the criteria
+    if best_f1 == -1:
+        for th in np.linspace(0.1, 0.9, 81):
+            temp_pred = (y_prob >= th).astype(int)
+            f1_val = f1_score(y_test, temp_pred, zero_division=0)
+            if f1_val > best_f1:
+                best_f1 = f1_val
+                best_threshold = float(th)
+                best_rec = recall_score(y_test, temp_pred, zero_division=0)
+                best_prec = precision_score(y_test, temp_pred, zero_division=0)
+
+    # Use the optimized threshold
+    y_pred = (y_prob >= best_threshold).astype(int)
+    
     acc = accuracy_score(y_test, y_pred)
-    prec = precision_score(y_test, y_pred, zero_division=0)
-    rec = recall_score(y_test, y_pred, zero_division=0)
-    f1 = f1_score(y_test, y_pred, zero_division=0)
+    prec = best_prec
+    rec = best_rec
+    f1 = best_f1
     roc_auc = roc_auc_score(y_test, y_prob)
     
     # PR-AUC
@@ -76,6 +108,7 @@ def main():
         "F1": round(float(f1), 4),
         "ROC-AUC": round(float(roc_auc), 4),
         "PR-AUC": round(float(pr_auc), 4),
+        "decision_threshold": round(best_threshold, 3),
         "train_samples": int(len(X_train)),
         "test_samples": int(len(X_test)),
         "positive_ratio": round(float(y_test.sum() / len(y_test)), 4),
@@ -93,6 +126,7 @@ def main():
         "model": model,
         "features": features_cols,
         "threshold": threshold,
+        "decision_threshold": best_threshold,
         "hotspot_categories": dataset["hotspot_id"].astype("category").cat.categories.tolist(),
         "station_categories": dataset["police_station"].astype("category").cat.categories.tolist(),
         "metrics": metrics

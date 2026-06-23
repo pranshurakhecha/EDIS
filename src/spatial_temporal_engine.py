@@ -51,14 +51,6 @@ class SpatialTemporalEngine:
         
         t_index = time.time()
         
-        # Check cache validity
-        cache_valid = False
-        if os.path.exists(self.index_cache_json):
-            mtime_csv = os.path.getmtime(self.raw_csv)
-            mtime_cache = os.path.getmtime(self.index_cache_json)
-            if mtime_cache > mtime_csv:
-                cache_valid = True
-                
         # Clean coordinates and parse dates (needed for self.df and feature extraction)
         df["latitude"] = pd.to_numeric(df["latitude"], errors="coerce")
         df["longitude"] = pd.to_numeric(df["longitude"], errors="coerce")
@@ -66,10 +58,6 @@ class SpatialTemporalEngine:
         
         df["created_datetime"] = pd.to_datetime(df["created_datetime"], errors="coerce")
         df = df.dropna(subset=["created_datetime"])
-        
-        # Extract rounded lat/lon bins
-        df["lat_round"] = df["latitude"].round(3)
-        df["lon_round"] = df["longitude"].round(3)
         
         # Helper distributions
         df["hour"] = df["created_datetime"].dt.hour
@@ -86,7 +74,41 @@ class SpatialTemporalEngine:
             else: return "Night Shift"
             
         df["time_window"] = df["hour"].apply(get_time_window)
+
+        print("[Startup] Running DBSCAN spatial grouping on dataset...")
+        from sklearn.cluster import DBSCAN
         
+        # Run DBSCAN on unique coordinates
+        unique_coords = df[['latitude', 'longitude']].drop_duplicates().copy()
+        db = DBSCAN(eps=0.001, min_samples=3, metric='euclidean')
+        unique_coords['cluster'] = db.fit_predict(unique_coords[['latitude', 'longitude']])
+        
+        # Assign unique cluster IDs to noise points (-1)
+        noise_mask = unique_coords['cluster'] == -1
+        num_noise = noise_mask.sum()
+        unique_coords.loc[noise_mask, 'cluster'] = np.arange(100000, 100000 + num_noise)
+        
+        # Calculate centroids for each cluster
+        cluster_centroids = unique_coords.groupby('cluster')[['latitude', 'longitude']].mean().reset_index()
+        cluster_centroids = cluster_centroids.rename(columns={'latitude': 'centroid_lat', 'longitude': 'centroid_lon'})
+        
+        # Merge cluster and centroid information back to unique coordinates
+        unique_coords = unique_coords.merge(cluster_centroids, on='cluster')
+        
+        # Merge cluster and centroid back to main df
+        df = df.merge(unique_coords, on=['latitude', 'longitude'], how='left')
+        
+        df["lat_round"] = df["centroid_lat"].round(4)
+        df["lon_round"] = df["centroid_lon"].round(4)
+        
+        # Check cache validity
+        cache_valid = False
+        if os.path.exists(self.index_cache_json):
+            mtime_csv = os.path.getmtime(self.raw_csv)
+            mtime_cache = os.path.getmtime(self.index_cache_json)
+            if mtime_cache > mtime_csv:
+                cache_valid = True
+                
         if cache_valid:
             print("[Startup] Loading hotspot index from cache...")
             try:
@@ -102,11 +124,10 @@ class SpatialTemporalEngine:
                 return
             except Exception as e:
                 print(f"Error loading hotspot index cache, rebuilding: {e}")
-                
-        print("[Startup] Building hotspot index...")
+        
         grouped = df.groupby(["lat_round", "lon_round"])
         total_groups = len(grouped)
-        print(f"[SpatialTemporalEngine] Aggregating {total_groups} coordinates...")
+        print(f"[SpatialTemporalEngine] Aggregating {total_groups} DBSCAN clusters...")
         
         for idx, (name, group) in enumerate(grouped):
             lat_r, lon_r = name
@@ -166,6 +187,16 @@ class SpatialTemporalEngine:
             vehicle_diversity = round(len(unique_veh_set) / violation_count, 3) if violation_count > 0 else 0.0
             violation_diversity = round(len(unique_viol_set) / violation_count, 3) if violation_count > 0 else 0.0
             
+            # Get constituent raw coordinate locations and their violation counts
+            raw_locs = group.groupby(["latitude", "longitude"]).size().reset_index(name="count")
+            constituent_locations = []
+            for _, row_loc in raw_locs.iterrows():
+                constituent_locations.append({
+                    "lat": float(row_loc["latitude"]),
+                    "lon": float(row_loc["longitude"]),
+                    "violation_count": int(row_loc["count"])
+                })
+                
             # Sample records
             # Get latest 10 records for auditability
             latest_rows = group.sort_values(by="created_datetime", ascending=False).head(10)
@@ -182,7 +213,7 @@ class SpatialTemporalEngine:
                 })
                 
             self.hotspots[(lat_r, lon_r)] = {
-                "hotspot_id": f"HS_{lat_r:.3f}_{lon_r:.3f}",
+                "hotspot_id": f"HS_{lat_r:.4f}_{lon_r:.4f}",
                 "latitude": lat_r,
                 "longitude": lon_r,
                 "police_station": police_station,
@@ -207,6 +238,7 @@ class SpatialTemporalEngine:
                 "unique_vehicle_types": list(unique_veh_set),
                 "unique_violation_types": list(unique_viol_set),
                 "sample_records": sample_records,
+                "constituent_locations": constituent_locations,
                 "lineage": "Direct database query against raw violations.csv dataset observations."
             }
             if (idx + 1) % 2000 == 0 or (idx + 1) == total_groups:
@@ -290,20 +322,33 @@ class SpatialTemporalEngine:
         distance_km = round(best_dist * 111.0, 3)
         return best_key, distance_km
 
-    def evaluate_forecast_eligibility(self, count, span):
-        # We will use the standard default or dynamically determine if eligible.
-        # Requirement: count >= 100 observations AND span >= 30 days is the recommended,
-        # but let's base it on the audit thresholds: we use count >= 100 AND span >= 30.
-        eligible = count >= 100 and span >= 30
-        
-        reasons = []
-        if count < 100:
-            reasons.append("Insufficient historical observations (< 100)")
-        if span < 30:
-            reasons.append("Insufficient temporal coverage (< 30 days)")
+    def evaluate_forecast_eligibility(self, count, span, active_days=None):
+        if active_days is None:
+            active_days = max(1, int(count / 3))
+        if span >= 30 or active_days >= 15:
+            quality = "HIGH"
+        elif span >= 14 or active_days >= 7:
+            quality = "MEDIUM"
+        else:
+            quality = "LOW"
+
+        if count >= 100 and span >= 30:
+            tier = 1
+            label = "ML Forecast"
+            eligible = True
+            reason = "Eligible for ML forecasting."
+        elif count >= 50:
+            tier = 2
+            label = "Statistical Projection"
+            eligible = True
+            reason = "Eligible for Statistical Projection (50-99 observations)."
+        else:
+            tier = 3
+            label = "Evidence Only"
+            eligible = False
+            reason = f"Insufficient historical observations ({count}/50) for forecasting."
             
-        reason = "Eligible for forecasting." if eligible else " & ".join(reasons)
-        return eligible, reason
+        return eligible, reason, tier, label, quality
 
     def get_hotspot_intelligence(self, lat, lon, hour=None):
         key, distance_km = self.find_nearest_hotspot_key(lat, lon)
@@ -313,7 +358,7 @@ class SpatialTemporalEngine:
         info = self.hotspots[key]
         
         violation_count = info["violation_count"]
-        eligible, reason = self.evaluate_forecast_eligibility(info["violation_count"], info["observation_span_days"])
+        eligible, reason, tier, label, quality = self.evaluate_forecast_eligibility(info["violation_count"], info["observation_span_days"], info["active_days"])
         
         if hour is not None:
             def get_time_window(h):
@@ -360,6 +405,9 @@ class SpatialTemporalEngine:
             "forecast_readiness": {
                 "eligible": eligible,
                 "reason": reason,
+                "tier": tier,
+                "label": label,
+                "evidence_quality": quality,
                 "violation_count": violation_count,
                 "observation_span_days": info["observation_span_days"]
             },

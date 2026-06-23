@@ -23,33 +23,40 @@ import {
 export default function CommandCenter({ 
   briefingData,
   hotspots = [], 
-  selectedHotspot,
-  onSelectHotspot,
+  selectedSector,
+  onSelectSector,
   selectedHour,
   selectedWeather,
   onRefreshData
 }) {
-  const [selectedCoords, setSelectedCoords] = useState({ lat: 12.9810, lng: 77.6100 }); // Default to Shivajinagar
+  const selectedCoords = useMemo(() => {
+    if (selectedSector) {
+      return { lat: parseFloat(selectedSector.lat_round), lng: parseFloat(selectedSector.lon_round) };
+    }
+    return { lat: 12.9810, lng: 77.6100 }; // Default to Shivajinagar
+  }, [selectedSector]);
+
   const [intelData, setIntelData] = useState(null);
   const [forecastData, setForecastData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [mapNoiseFilter, setMapNoiseFilter] = useState('Top 25'); // 'Top 10', 'Top 25', 'Top 50', 'All'
 
-  // Load location analysis details when coordinate, hour, or weather changes
+  // Load location analysis details when selectedSector, hour, or weather changes
   useEffect(() => {
     async function loadAnalysis() {
+      if (!selectedSector) return;
       setLoading(true);
       try {
         const [data, forecast] = await Promise.all([
           predictDemand({
-            latitude: selectedCoords.lat,
-            longitude: selectedCoords.lng,
+            latitude: parseFloat(selectedSector.lat_round),
+            longitude: parseFloat(selectedSector.lon_round),
             weather: selectedWeather,
             hour: selectedHour
           }),
           fetchForecast({
-            latitude: selectedCoords.lat,
-            longitude: selectedCoords.lng,
+            latitude: parseFloat(selectedSector.lat_round),
+            longitude: parseFloat(selectedSector.lon_round),
             hour: selectedHour
           })
         ]);
@@ -62,30 +69,22 @@ export default function CommandCenter({
       }
     }
     loadAnalysis();
-  }, [selectedCoords, selectedHour, selectedWeather]);
-
-  // Sync coords if parent selectedHotspot changes
-  useEffect(() => {
-    if (selectedHotspot) {
-      const lat = parseFloat(selectedHotspot.lat_round);
-      const lon = parseFloat(selectedHotspot.lon_round);
-      if (!isNaN(lat) && !isNaN(lon)) {
-        setSelectedCoords({ lat, lng: lon });
-      }
-    }
-  }, [selectedHotspot]);
+  }, [selectedSector, selectedHour, selectedWeather]);
 
   const handleSelectCoordinate = (lat, lng) => {
-    setSelectedCoords({ lat, lng });
-    // Also find if there is a hotspot/sector at this coordinate and select it
+    // Avoid coordinate snapping unless implementing coordinate-based sector simulation
     if (hotspots && hotspots.length > 0) {
       const matched = hotspots.find(h => 
         Math.abs(parseFloat(h.lat_round) - lat) < 0.001 && 
         Math.abs(parseFloat(h.lon_round) - lng) < 0.001
       );
       if (matched) {
-        onSelectHotspot(matched);
+        onSelectSector(matched);
+      } else {
+        onSelectSector(null);
       }
+    } else {
+      onSelectSector(null);
     }
   };
 
@@ -125,7 +124,8 @@ export default function CommandCenter({
 
     if (closest) {
       const matchedForecast = briefingData?.top_emerging_hotspots?.find(
-        h => h.police_station === closest.police_station
+        h => Math.abs(parseFloat(h.lat_round) - parseFloat(closest.lat_round)) < 0.001 &&
+             Math.abs(parseFloat(h.lon_round) - parseFloat(closest.lon_round)) < 0.001
       );
       return {
         police_station: closest.police_station,
@@ -140,12 +140,10 @@ export default function CommandCenter({
     return null;
   }, [hotspots, selectedCoords, briefingData]);
 
-  // Clean Top Attention Hotspots Panel (only forecast-eligible, sorted descending by probability)
+  // Clean Top Attention Hotspots Panel (preserves backend-supplied priority ranking)
   const topAttentionHotspots = useMemo(() => {
     if (!briefingData?.top_emerging_hotspots) return [];
-    return [...briefingData.top_emerging_hotspots]
-      .filter(h => h.probability > 0)
-      .sort((a, b) => b.probability - a.probability);
+    return briefingData.top_emerging_hotspots;
   }, [briefingData]);
 
   // Formatting unique labels for ranked hotspots
@@ -182,55 +180,21 @@ export default function CommandCenter({
   const [explainCollapsed, setExplainCollapsed] = useState(true);
   const [logsCollapsed, setLogsCollapsed] = useState(true);
 
+  // Helper for operational labeling
+  const getOperationalLabel = (probability) => {
+    if (probability === undefined || probability === null) return "Unknown Demand";
+    const probVal = typeof probability === 'string' ? parseFloat(probability) / 100 : probability;
+    if (probVal < 0.3) return "Low Enforcement Demand";
+    if (probVal < 0.6) return "Moderate Enforcement Demand";
+    if (probVal < 0.8) return "High Enforcement Demand";
+    return "Escalation Expected";
+  };
+
   // Operational Action Brief derivation
   const operationalBrief = useMemo(() => {
-    if (!intelData || !forecastData) return null;
-    
-    const count = intelData.violation_count || 0;
-    const activeDays = intelData.active_days || 1;
-    const avg = count / activeDays;
-    const prob = forecastData.probability || 0;
-    
-    let priority = "LOW";
-    let priorityColor = "var(--color-healthy)";
-    if (prob >= 0.7 || avg >= 5.0) {
-      priority = "HIGH";
-      priorityColor = "var(--color-critical)";
-    } else if (prob >= 0.4 || avg >= 2.0) {
-      priority = "MEDIUM";
-      priorityColor = "#D97706";
-    }
-    
-    const minExpected = Math.max(1, Math.round(avg * 0.7));
-    const maxExpected = Math.round(avg * 1.3 + 1);
-    const expectedRange = count > 0 ? `${minExpected} - ${maxExpected}` : "Unavailable";
-    
-    const primaryViolation = intelData.top_violation_types?.[0]?.violation_type || "Wrong Parking";
-    
-    let maxWin = "N/A";
-    let maxWinVal = -1;
-    if (intelData.operational_windows) {
-      Object.entries(intelData.operational_windows).forEach(([win, c]) => {
-        if (c > maxWinVal) {
-          maxWinVal = c;
-          maxWin = win;
-        }
-      });
-    }
-
-    const confidence = prob >= 0.8 || prob <= 0.2 ? "HIGH" : prob >= 0.6 || prob <= 0.4 ? "MEDIUM" : "LOW";
-    
-    return {
-      priority,
-      priorityColor,
-      expectedRange,
-      primaryViolation,
-      peakWindow: maxWin,
-      forecastWindow: forecastData.target_window || "N/A",
-      confidence,
-      reason: `${count} historical observations across ${intelData.observation_span_days || 0} active days with consistent violation recurrence.`
-    };
-  }, [intelData, forecastData]);
+    if (!forecastData || !forecastData.operational_brief) return null;
+    return forecastData.operational_brief;
+  }, [forecastData]);
 
   // Download Audit Trail action
   const downloadAuditTrail = () => {
@@ -300,6 +264,85 @@ export default function CommandCenter({
         </div>
       </section>
 
+      {/* COMMAND SUMMARY PANEL */}
+      {uniqueRankedHotspots.length > 0 && (() => {
+        const topSector = uniqueRankedHotspots[0];
+        const topSectorFull = hotspots.find(h => 
+          Math.abs(parseFloat(h.lat_round) - parseFloat(topSector.lat_round)) < 0.001 &&
+          Math.abs(parseFloat(h.lon_round) - parseFloat(topSector.lon_round)) < 0.001
+        );
+        const topActiveDays = topSectorFull?.active_days || 10;
+        const topAvg = topSector.historical_activity / topActiveDays;
+        const topMinExpected = Math.max(1, Math.round(topAvg * 0.7));
+        const topMaxExpected = Math.round(topAvg * 1.3 + 1);
+        const topExpectedRange = `${topMinExpected}–${topMaxExpected}`;
+
+        return (
+          <section className="card" style={{ 
+            padding: '16px', 
+            borderLeft: '4px solid var(--color-primary)', 
+            backgroundColor: '#FFFDFD',
+            boxShadow: 'var(--shadow-sm)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '12px'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Shield size={16} style={{ color: 'var(--color-primary)' }} />
+              <strong style={{ fontSize: '13px', textTransform: 'uppercase', color: 'var(--color-primary)', letterSpacing: '0.5px' }}>
+                Command Summary: Operational Target Priority
+              </strong>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '16px' }}>
+              <div>
+                <span style={{ fontSize: '10px', color: 'var(--color-text-secondary)', display: 'block', textTransform: 'uppercase', marginBottom: '2px', fontWeight: 'bold' }}>
+                  Highest Priority Sector
+                </span>
+                <strong style={{ fontSize: '13.5px', color: 'var(--color-text)' }}>{topSector.police_station}</strong>
+              </div>
+              <div>
+                <span style={{ fontSize: '10px', color: 'var(--color-text-secondary)', display: 'block', textTransform: 'uppercase', marginBottom: '2px', fontWeight: 'bold' }}>
+                  Expected Window
+                </span>
+                <strong style={{ fontSize: '13.5px', color: 'var(--color-text)' }}>{topSector.target_window}</strong>
+              </div>
+              <div>
+                <span style={{ fontSize: '10px', color: 'var(--color-text-secondary)', display: 'block', textTransform: 'uppercase', marginBottom: '2px', fontWeight: 'bold' }}>
+                  Expected Violations
+                </span>
+                <strong style={{ fontSize: '13.5px', color: 'var(--color-primary)' }}>{topExpectedRange} cases</strong>
+              </div>
+              <div>
+                <span style={{ fontSize: '10px', color: 'var(--color-text-secondary)', display: 'block', textTransform: 'uppercase', marginBottom: '2px', fontWeight: 'bold' }}>
+                  Confidence
+                </span>
+                <strong style={{ 
+                  fontSize: '11px', 
+                  fontWeight: 'bold', 
+                  padding: '2px 8px', 
+                  borderRadius: '4px',
+                  backgroundColor: 'rgba(16, 185, 129, 0.15)',
+                  color: 'var(--color-healthy)',
+                  display: 'inline-block',
+                  marginTop: '2px'
+                }}>
+                  {topSector.confidence || "High"}
+                </strong>
+              </div>
+              <div style={{ gridColumn: 'span 1' }}>
+                <span style={{ fontSize: '10px', color: 'var(--color-text-secondary)', display: 'block', textTransform: 'uppercase', marginBottom: '2px', fontWeight: 'bold' }}>
+                  Operational Reason
+                </span>
+                <span style={{ fontSize: '11px', color: 'var(--color-text-secondary)', lineHeight: '1.2', display: 'block' }}>
+                  {topSector.operational_reason || `Consistent recurrence with ${topSector.historical_activity} window observations.`}
+                </span>
+              </div>
+            </div>
+          </section>
+        );
+      })()}
+
       {/* SECTION 2: Top Attention Hotspots */}
       <section className="card" style={{ padding: '16px', minHeight: '140px', gap: '8px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
@@ -323,11 +366,13 @@ export default function CommandCenter({
             </div>
           ) : (
             uniqueRankedHotspots.map((h, idx) => {
-              const isSelected = selectedHotspot && selectedHotspot.police_station === h.police_station;
+              const isSelected = selectedSector && 
+                Math.abs(parseFloat(selectedSector.lat_round) - parseFloat(h.lat_round)) < 0.001 &&
+                Math.abs(parseFloat(selectedSector.lon_round) - parseFloat(h.lon_round)) < 0.001;
               return (
                 <div 
                   key={idx} 
-                  onClick={() => onSelectHotspot(h)}
+                  onClick={() => onSelectSector(h)}
                   style={{ 
                     flex: '0 0 auto',
                     minWidth: '220px',
@@ -338,7 +383,7 @@ export default function CommandCenter({
                     border: isSelected ? '2px solid var(--color-primary)' : '1px solid var(--border-color)',
                     cursor: 'pointer',
                     transition: 'all 0.15s',
-                    boxShadow: 'var(--shadow-sm)'
+                    boxShadow: isSelected ? '0 0 0 1px var(--color-primary)' : 'var(--shadow-sm)'
                   }}
                   onMouseEnter={(e) => {
                     if (!isSelected) e.currentTarget.style.borderColor = 'var(--color-text-secondary)';
@@ -349,14 +394,23 @@ export default function CommandCenter({
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
                     <strong style={{ color: 'var(--color-primary)' }}>#{idx + 1}</strong>
-                    <span style={{ fontWeight: 'bold', color: 'var(--color-primary)' }}>{(h.probability * 100).toFixed(1)}% Prob</span>
+                    <span style={{ fontWeight: 'bold', color: 'var(--color-primary)' }}>
+                      {h.forecast_type === 'Statistical Projection' ? 'Stat Proj' : `${(h.probability * 100).toFixed(1)}% Prob`}
+                    </span>
                   </div>
-                  <div style={{ fontWeight: '700', fontSize: '12px', marginBottom: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  <div style={{ fontWeight: '700', fontSize: '12.5px', marginBottom: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {h.formattedLabel}
+                  </div>
+                  <div style={{ fontSize: '10px', fontWeight: 'bold', color: h.probability >= 0.8 ? 'var(--color-critical)' : h.probability >= 0.5 ? 'var(--color-primary)' : '#D97706', marginBottom: '6px' }}>
+                    {h.forecast_type === 'Statistical Projection' ? 'Statistical Projection' : getOperationalLabel(h.probability)}
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--color-text-secondary)', fontSize: '10.5px' }}>
                     <span>Vol: {h.historical_activity}</span>
                     <span>{h.target_window}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--color-text-secondary)', fontSize: '10px', marginTop: '4px', borderTop: '1px dashed var(--border-color)', paddingTop: '4px' }}>
+                    <span>Evidence: <strong style={{ color: 'var(--color-healthy)' }}>Forecast Ready</strong></span>
+                    <span>Conf: <strong style={{ color: 'var(--color-healthy)' }}>{h.confidence || 'High'}</strong></span>
                   </div>
                 </div>
               );
@@ -364,13 +418,13 @@ export default function CommandCenter({
           )}
         </div>
       </section>
-
+ 
       {/* SECTION 3: Interactive Intelligence Map */}
       <section className="card" style={{ padding: '0', height: '550px', position: 'relative', overflow: 'hidden' }}>
         <HotspotMap
           hotspots={filteredHotspots}
-          selectedHotspot={selectedHotspot}
-          onSelectHotspot={onSelectHotspot}
+          selectedHotspot={selectedSector}
+          onSelectHotspot={onSelectSector}
           selectedCoords={selectedCoords}
           onSelectCoordinate={handleSelectCoordinate}
           mapNoiseFilter={mapNoiseFilter}
@@ -399,21 +453,23 @@ export default function CommandCenter({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        padding: '12px 16px',
+        padding: '6px 12px',
         backgroundColor: 'var(--color-primary)',
         color: '#FFFFFF',
         borderRadius: '6px',
         boxShadow: 'var(--shadow-sm)'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <MapPin size={18} />
-          <strong style={{ fontSize: '14px', textTransform: 'uppercase' }}>
-            Active Selected Sector: {intelData?.police_station || "Calibrating..."}
-          </strong>
+          <MapPin size={14} />
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
+            <strong style={{ fontSize: '12.5px', textTransform: 'uppercase', lineHeight: '1.2' }}>
+              Active Sector: {intelData?.police_station || "Calibrating..."}
+            </strong>
+            <span style={{ fontSize: '10px', fontFamily: 'monospace', opacity: 0.8 }}>
+              Centroid: {selectedCoords.lat.toFixed(4)}, {selectedCoords.lng.toFixed(4)}
+            </span>
+          </div>
         </div>
-        <span style={{ fontSize: '12px', fontFamily: 'monospace', opacity: 0.9 }}>
-          Centroid Coordinates: {selectedCoords.lat.toFixed(4)}, {selectedCoords.lng.toFixed(4)}
-        </span>
       </div>
 
       {/* SECTION 4: Operational Action Brief */}
@@ -426,24 +482,34 @@ export default function CommandCenter({
                 Operational Action Brief
               </strong>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ fontSize: '12px', color: 'var(--color-text-secondary)' }}>Priority:</span>
-              <span style={{
-                fontSize: '11.5px',
-                fontWeight: 'bold',
-                padding: '3px 10px',
-                borderRadius: '4px',
-                backgroundColor: operationalBrief.priority === 'HIGH' ? 'rgba(239, 68, 68, 0.15)' : operationalBrief.priority === 'MEDIUM' ? 'rgba(245, 158, 11, 0.15)' : 'rgba(16, 185, 129, 0.15)',
-                color: operationalBrief.priorityColor
-              }}>
-                {operationalBrief.priority}
-              </span>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '2px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <span style={{ fontSize: '12px', color: 'var(--color-text-secondary)' }}>Priority:</span>
+                <span style={{
+                  fontSize: '11.5px',
+                  fontWeight: 'bold',
+                  padding: '3px 10px',
+                  borderRadius: '4px',
+                  backgroundColor: operationalBrief.priority === 'HIGH' ? 'rgba(239, 68, 68, 0.15)' : operationalBrief.priority === 'MEDIUM' ? 'rgba(245, 158, 11, 0.15)' : 'rgba(16, 185, 129, 0.15)',
+                  color: operationalBrief.priorityColor
+                }}>
+                  {operationalBrief.priority}
+                </span>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', borderLeft: `2px solid ${operationalBrief.priorityColor}`, paddingLeft: '8px', marginTop: '4px', maxWidth: '300px' }}>
+                <span style={{ fontSize: '9px', fontWeight: 'bold', color: 'var(--color-text-secondary)', textTransform: 'uppercase' }}>Priority Reason</span>
+                <div style={{ fontSize: '9.5px', color: 'var(--color-text-secondary)', display: 'flex', flexDirection: 'column', gap: '1px', lineHeight: '1.2' }}>
+                  {operationalBrief.priorityExplanation.split('\n').map((line, idx) => (
+                    <span key={idx}>{line}</span>
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px' }}>
             <div style={{ padding: '12px', backgroundColor: '#F8FAFC', borderRadius: '6px', border: '1px solid var(--border-color)' }}>
-              <span style={{ fontSize: '10px', color: 'var(--color-text-secondary)', display: 'block', textTransform: 'uppercase', marginBottom: '2px', fontWeight: 'bold' }}>Expected Violation Range</span>
+              <span style={{ fontSize: '10px', color: 'var(--color-text-secondary)', display: 'block', textTransform: 'uppercase', marginBottom: '2px', fontWeight: 'bold' }}>Expected Violation Volume</span>
               <strong style={{ fontSize: '16px', color: 'var(--color-primary)' }}>{operationalBrief.expectedRange} cases</strong>
             </div>
             <div style={{ padding: '12px', backgroundColor: '#F8FAFC', borderRadius: '6px', border: '1px solid var(--border-color)' }}>
@@ -453,6 +519,11 @@ export default function CommandCenter({
             <div style={{ padding: '12px', backgroundColor: '#F8FAFC', borderRadius: '6px', border: '1px solid var(--border-color)' }}>
               <span style={{ fontSize: '10px', color: 'var(--color-text-secondary)', display: 'block', textTransform: 'uppercase', marginBottom: '2px', fontWeight: 'bold' }}>Evidence Confidence</span>
               <strong style={{ fontSize: '14px', color: 'var(--color-text)' }}>{operationalBrief.confidence}</strong>
+              <div style={{ fontSize: '9.5px', color: 'var(--color-text-secondary)', marginTop: '4px', display: 'flex', flexDirection: 'column', gap: '1px' }}>
+                <span>• {intelData?.violation_count || 0} observations</span>
+                <span>• {intelData?.active_days || 0} active days</span>
+                <span>• {Math.round((intelData?.observation_span_days || 0) / 30)} months coverage</span>
+              </div>
             </div>
           </div>
 
@@ -488,52 +559,106 @@ export default function CommandCenter({
         ) : forecastData.eligible ? (
           <>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Activity size={16} style={{ color: 'var(--color-healthy)' }} />
+              <Activity size={16} style={{ color: forecastData.forecast_type === 'Statistical Projection' ? 'var(--color-info)' : 'var(--color-healthy)' }} />
               <strong style={{ fontSize: '14px', textTransform: 'uppercase', color: '#1F2937' }}>
-                Predictive Intelligence Output
+                {forecastData.forecast_type === 'Statistical Projection' ? 'Statistical Projection Output (Tier 2)' : 'Predictive Intelligence Output (Tier 1)'}
               </strong>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px', alignItems: 'center', backgroundColor: '#F8FAFC', padding: '16px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-              <div>
-                <span style={{ fontSize: '10px', color: 'var(--color-text-secondary)', display: 'block', textTransform: 'uppercase', fontWeight: '600' }}>
-                  Probability of &ge;5 Violations
-                </span>
-                <strong style={{ color: 'var(--color-primary)', fontSize: '32px', display: 'block', margin: '4px 0', fontFamily: 'monospace' }}>
-                  {(forecastData.probability * 100).toFixed(1)}%
-                </strong>
+            {forecastData.forecast_type === 'Statistical Projection' ? (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px', alignItems: 'center', backgroundColor: '#F8FAFC', padding: '16px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+                <div>
+                  <span style={{ fontSize: '10px', color: 'var(--color-text-secondary)', display: 'block', textTransform: 'uppercase', fontWeight: '600' }}>
+                    Expected Volume
+                  </span>
+                  <strong style={{ color: 'var(--color-primary)', fontSize: '28px', display: 'block', margin: '4px 0', fontFamily: 'monospace' }}>
+                    {forecastData.expected_volume} cases
+                  </strong>
+                </div>
+                <div>
+                  <span style={{ fontSize: '10px', color: 'var(--color-text-secondary)', display: 'block', textTransform: 'uppercase', fontWeight: '600' }}>
+                    Recurrence Basis
+                  </span>
+                  <strong style={{ color: 'var(--color-text)', fontSize: '18px', display: 'block', margin: '4px 0' }}>
+                    {forecastData.basis_metrics?.target_window_recurrence} cases window total
+                  </strong>
+                </div>
+                <div>
+                  <span style={{ fontSize: '10px', color: 'var(--color-text-secondary)', display: 'block', textTransform: 'uppercase', fontWeight: '600' }}>
+                    Dominant Violation
+                  </span>
+                  <strong style={{ color: 'var(--color-text)', fontSize: '14px', display: 'block', marginTop: '6px' }}>
+                    {forecastData.basis_metrics?.dominant_violation}
+                  </strong>
+                </div>
+                <div>
+                  <span style={{ fontSize: '10px', color: 'var(--color-text-secondary)', display: 'block', textTransform: 'uppercase', fontWeight: '600' }}>
+                    Projection Confidence
+                  </span>
+                  <strong style={{ fontSize: '14px', display: 'block', marginTop: '6px', color: 'var(--color-info)' }}>
+                    {forecastData.confidence}
+                  </strong>
+                </div>
               </div>
-              
-              <div>
-                <span style={{ fontSize: '10px', color: 'var(--color-text-secondary)', display: 'block', textTransform: 'uppercase', fontWeight: '600' }}>
-                  Target Window
-                </span>
-                <strong style={{ fontSize: '14px', display: 'block', marginTop: '6px', color: 'var(--color-text)' }}>
-                  {forecastData.target_window}
-                </strong>
-              </div>
+            ) : (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px', alignItems: 'center', backgroundColor: '#F8FAFC', padding: '16px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+                <div>
+                  <span style={{ fontSize: '10px', color: 'var(--color-text-secondary)', display: 'block', textTransform: 'uppercase', fontWeight: '600' }}>
+                    Expected Violation Volume
+                  </span>
+                  <strong style={{ color: 'var(--color-primary)', fontSize: '28px', display: 'block', margin: '4px 0', fontFamily: 'monospace' }}>
+                    {operationalBrief?.expectedRange || "0"} cases
+                  </strong>
+                </div>
+                
+                <div>
+                  <span style={{ fontSize: '10px', color: 'var(--color-text-secondary)', display: 'block', textTransform: 'uppercase', fontWeight: '600' }}>
+                    Prob. of Elevated Violations (&ge;5)
+                  </span>
+                  <strong style={{ color: 'var(--color-text)', fontSize: '22px', display: 'block', margin: '4px 0', fontFamily: 'monospace' }}>
+                    {(forecastData.probability * 100).toFixed(1)}%
+                  </strong>
+                </div>
 
-              <div>
-                <span style={{ fontSize: '10px', color: 'var(--color-text-secondary)', display: 'block', textTransform: 'uppercase', fontWeight: '600' }}>
-                  Forecast Classification
-                </span>
-                <strong style={{ 
-                  fontSize: '14px', 
-                  display: 'block', 
-                  marginTop: '6px',
-                  color: forecastData.probability >= 0.5 ? 'var(--color-critical)' : 'var(--color-healthy)' 
-                }}>
-                  {forecastData.prediction}
-                </strong>
-              </div>
+                <div>
+                  <span style={{ fontSize: '10px', color: 'var(--color-text-secondary)', display: 'block', textTransform: 'uppercase', fontWeight: '600' }}>
+                    Forecast Classification
+                  </span>
+                  <strong style={{ 
+                    fontSize: '14px', 
+                    display: 'block', 
+                    marginTop: '6px',
+                    color: forecastData.probability >= 0.8 ? 'var(--color-critical)' : forecastData.probability >= 0.5 ? 'var(--color-primary)' : '#D97706' 
+                  }}>
+                    {getOperationalLabel(forecastData.probability)}
+                  </strong>
+                </div>
 
+                <div>
+                  <span style={{ fontSize: '10px', color: 'var(--color-text-secondary)', display: 'block', textTransform: 'uppercase', fontWeight: '600' }}>
+                    Inference Confidence
+                  </span>
+                  <strong style={{ fontSize: '14px', display: 'block', marginTop: '6px', color: 'var(--color-text)' }}>
+                    {forecastData.confidence}
+                  </strong>
+                </div>
+              </div>
+            )}
+
+            <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: '12px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', fontSize: '11.5px', color: 'var(--color-text-secondary)' }}>
               <div>
-                <span style={{ fontSize: '10px', color: 'var(--color-text-secondary)', display: 'block', textTransform: 'uppercase', fontWeight: '600' }}>
-                  Inference Confidence
-                </span>
-                <strong style={{ fontSize: '14px', display: 'block', marginTop: '6px', color: 'var(--color-text)' }}>
-                  {forecastData.confidence}
-                </strong>
+                <strong>Forecast Rationale:</strong> {forecastData.forecast_type === 'Statistical Projection' ? (
+                  `Statistical projection indicates standard recurrence pattern of ${forecastData.historical_average} avg violations based on ${forecastData.basis_metrics?.active_days} active days of historical tracking.`
+                ) : (
+                  `Demand is predicted as ${getOperationalLabel(forecastData.probability)} based on recent temporal lag history and rolling averages (${forecastData.features?.rolling?.rolling_avg_3_windows} window average).`
+                )}
+              </div>
+              <div>
+                <strong>Evidence Rationale:</strong> {forecastData.forecast_type === 'Statistical Projection' ? (
+                  `Active day violation patterns of ${forecastData.basis_metrics?.dominant_violation} violation types define the operational target basis.`
+                ) : (
+                  `Long-term coverage (${intelData?.observation_span_days || 0} span days, ${intelData?.active_days || 0} active logging days) provides stable feature alignment for high confidence prediction.`
+                )}
               </div>
             </div>
           </>
@@ -572,8 +697,8 @@ export default function CommandCenter({
                       </strong>
                       <button 
                         onClick={() => {
-                          if (onSelectHotspot && nearestEligibleHotspot.rawHotspot) {
-                            onSelectHotspot(nearestEligibleHotspot.rawHotspot);
+                          if (onSelectSector && nearestEligibleHotspot.rawHotspot) {
+                            onSelectSector(nearestEligibleHotspot.rawHotspot);
                           } else {
                             handleSelectCoordinate(
                               parseFloat(nearestEligibleHotspot.lat_round),
@@ -605,6 +730,15 @@ export default function CommandCenter({
                 )}
               </div>
             </div>
+
+            <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: '12px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', fontSize: '11.5px', color: 'var(--color-text-secondary)' }}>
+              <div>
+                <strong>Forecast Rationale:</strong> Machine learning inference is blocked for this sector due to insufficient data density (minimum 100 historical observations and 30 days span required).
+              </div>
+              <div>
+                <strong>Evidence Rationale:</strong> Limited evidence ({intelData?.violation_count || 0}/100 observations, {intelData?.observation_span_days || 0}/30 coverage span) prevents reliable statistical generalization.
+              </div>
+            </div>
           </>
         )}
       </section>
@@ -615,66 +749,87 @@ export default function CommandCenter({
           <div style={{ display: 'flex', justifyContent: 'center', padding: '30px' }}>
             <span style={{ fontSize: '13px', color: 'var(--color-text-secondary)', fontWeight: 'bold' }}>Loading historical intelligence...</span>
           </div>
-        ) : (
-          <>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Archive size={16} style={{ color: '#3B82F6' }} />
-                <strong style={{ fontSize: '14px', textTransform: 'uppercase', color: '#1F2937' }}>
-                  Historical Evidence Profile
-                </strong>
-              </div>
-            </div>
+        ) : (() => {
+          const totalVehicles = intelData?.top_vehicle_types?.reduce((acc, item) => acc + item.count, 0) || 1;
+          const totalViolations = intelData?.top_violation_types?.reduce((acc, item) => acc + item.count, 0) || 1;
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px' }}>
-              <div style={{ padding: '10px', backgroundColor: 'var(--bg-app)', borderRadius: '6px' }}>
-                <span style={{ fontSize: '10px', color: 'var(--color-text-secondary)', display: 'block', textTransform: 'uppercase', marginBottom: '2px' }}>Violations</span>
-                <strong style={{ fontSize: '16px', color: 'var(--color-primary)' }}>{intelData?.violation_count || 0} cases</strong>
-              </div>
-              <div style={{ padding: '10px', backgroundColor: 'var(--bg-app)', borderRadius: '6px' }}>
-                <span style={{ fontSize: '10px', color: 'var(--color-text-secondary)', display: 'block', textTransform: 'uppercase', marginBottom: '2px' }}>Active Days</span>
-                <strong style={{ fontSize: '16px' }}>{intelData?.active_days || 0} days</strong>
-              </div>
-              <div style={{ padding: '10px', backgroundColor: 'var(--bg-app)', borderRadius: '6px' }}>
-                <span style={{ fontSize: '10px', color: 'var(--color-text-secondary)', display: 'block', textTransform: 'uppercase', marginBottom: '2px' }}>First Seen</span>
-                <strong style={{ fontSize: '13px' }}>{intelData?.first_seen || "N/A"}</strong>
-              </div>
-              <div style={{ padding: '10px', backgroundColor: 'var(--bg-app)', borderRadius: '6px' }}>
-                <span style={{ fontSize: '10px', color: 'var(--color-text-secondary)', display: 'block', textTransform: 'uppercase', marginBottom: '2px' }}>Last Seen</span>
-                <strong style={{ fontSize: '13px' }}>{intelData?.last_seen || "N/A"}</strong>
-              </div>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', borderTop: '1px solid var(--border-color)', paddingTop: '16px' }}>
-              <div>
-                <span style={{ fontSize: '11px', color: 'var(--color-text-secondary)', fontWeight: 'bold', textTransform: 'uppercase', display: 'block', marginBottom: '8px' }}>
-                  Vehicle Mix (Distribution)
-                </span>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  {intelData?.top_vehicle_types?.slice(0, 3).map((item, index) => (
-                    <div key={index} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px' }}>
-                      <span>{item.vehicle_type}</span>
-                      <strong>{item.count}</strong>
-                    </div>
-                  ))}
+          return (
+            <>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Archive size={16} style={{ color: '#3B82F6' }} />
+                  <strong style={{ fontSize: '14px', textTransform: 'uppercase', color: '#1F2937' }}>
+                    Historical Evidence Profile
+                  </strong>
                 </div>
               </div>
-              <div>
-                <span style={{ fontSize: '11px', color: 'var(--color-text-secondary)', fontWeight: 'bold', textTransform: 'uppercase', display: 'block', marginBottom: '8px' }}>
-                  Violation Mix (Distribution)
-                </span>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  {intelData?.top_violation_types?.slice(0, 3).map((item, index) => (
-                    <div key={index} style={{ display: 'flex', justify_content: 'space-between', fontSize: '12px' }}>
-                      <span style={{ textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap', maxWidth: '240px' }}>{item.violation_type}</span>
-                      <strong>{item.count}</strong>
-                    </div>
-                  ))}
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px' }}>
+                <div style={{ padding: '10px', backgroundColor: 'var(--bg-app)', borderRadius: '6px' }}>
+                  <span style={{ fontSize: '10px', color: 'var(--color-text-secondary)', display: 'block', textTransform: 'uppercase', marginBottom: '2px' }}>Violations</span>
+                  <strong style={{ fontSize: '16px', color: 'var(--color-primary)' }}>{intelData?.violation_count || 0} cases</strong>
+                </div>
+                <div style={{ padding: '10px', backgroundColor: 'var(--bg-app)', borderRadius: '6px' }}>
+                  <span style={{ fontSize: '10px', color: 'var(--color-text-secondary)', display: 'block', textTransform: 'uppercase', marginBottom: '2px' }}>Active Days</span>
+                  <strong style={{ fontSize: '16px' }}>{intelData?.active_days || 0} days</strong>
+                </div>
+                <div style={{ padding: '10px', backgroundColor: 'var(--bg-app)', borderRadius: '6px' }}>
+                  <span style={{ fontSize: '10px', color: 'var(--color-text-secondary)', display: 'block', textTransform: 'uppercase', marginBottom: '2px' }}>First Seen</span>
+                  <strong style={{ fontSize: '13px' }}>{intelData?.first_seen?.split(' ')?.[0] || "N/A"}</strong>
+                </div>
+                <div style={{ padding: '10px', backgroundColor: 'var(--bg-app)', borderRadius: '6px' }}>
+                  <span style={{ fontSize: '10px', color: 'var(--color-text-secondary)', display: 'block', textTransform: 'uppercase', marginBottom: '2px' }}>Last Seen</span>
+                  <strong style={{ fontSize: '13px' }}>{intelData?.last_seen?.split(' ')?.[0] || "N/A"}</strong>
                 </div>
               </div>
-            </div>
-          </>
-        )}
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', borderTop: '1px solid var(--border-color)', paddingTop: '16px' }}>
+                <div>
+                  <span style={{ fontSize: '11px', color: 'var(--color-text-secondary)', fontWeight: 'bold', textTransform: 'uppercase', display: 'block', marginBottom: '8px' }}>
+                    Vehicle Mix (Distribution)
+                  </span>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                    {intelData?.top_vehicle_types?.slice(0, 3).map((item, index) => {
+                      const pct = Math.round((item.count / totalVehicles) * 100);
+                      return (
+                        <div key={index} style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11.5px' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                            <span style={{ fontWeight: '500' }}>{item.vehicle_type}</span>
+                            <strong style={{ color: 'var(--color-text)' }}>{pct}% <span style={{ fontWeight: 'normal', color: 'var(--color-text-secondary)', fontSize: '10px' }}>({item.count})</span></strong>
+                          </div>
+                          <div style={{ width: '100%', height: '5px', backgroundColor: '#E2E8F0', borderRadius: '3px', overflow: 'hidden' }}>
+                            <div style={{ width: `${pct}%`, height: '100%', backgroundColor: 'var(--color-info)', borderRadius: '3px' }} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div>
+                  <span style={{ fontSize: '11px', color: 'var(--color-text-secondary)', fontWeight: 'bold', textTransform: 'uppercase', display: 'block', marginBottom: '8px' }}>
+                    Violation Mix (Distribution)
+                  </span>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                    {intelData?.top_violation_types?.slice(0, 3).map((item, index) => {
+                      const pct = Math.round((item.count / totalViolations) * 100);
+                      return (
+                        <div key={index} style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11.5px' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                            <span style={{ fontWeight: '500', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap', maxWidth: '180px' }}>{item.violation_type}</span>
+                            <strong style={{ color: 'var(--color-text)' }}>{pct}% <span style={{ fontWeight: 'normal', color: 'var(--color-text-secondary)', fontSize: '10px' }}>({item.count})</span></strong>
+                          </div>
+                          <div style={{ width: '100%', height: '5px', backgroundColor: '#E2E8F0', borderRadius: '3px', overflow: 'hidden' }}>
+                            <div style={{ width: `${pct}%`, height: '100%', backgroundColor: 'var(--color-primary)', borderRadius: '3px' }} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </>
+          );
+        })()}
       </section>
 
       {/* SECTION 7: Technical Audit (Collapsed by default) */}

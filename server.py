@@ -49,7 +49,7 @@ def precompute_hotspots_thread():
         
         eligible_hotspots = []
         for key, h in ste_engine.hotspots.items():
-            el, _ = ste_engine.evaluate_forecast_eligibility(h["violation_count"], h["observation_span_days"])
+            el, _, _, _, _ = ste_engine.evaluate_forecast_eligibility(h["violation_count"], h["observation_span_days"])
             if el:
                 eligible_hotspots.append(h)
         
@@ -66,10 +66,10 @@ def precompute_hotspots_thread():
                     "lat_round": h["latitude"],
                     "lon_round": h["longitude"],
                     "historical_activity": h["violation_count"],
-                    "probability": inf["probability"],
-                    "prediction": inf["prediction"],
-                    "target_window": inf["target_window"],
-                    "confidence": inf["confidence"]
+                    "probability": inf.get("probability", 0.0),
+                    "prediction": inf.get("prediction", ""),
+                    "target_window": inf.get("target_window", ""),
+                    "confidence": inf.get("confidence", "LOW")
                 })
             if (idx + 1) % 100 == 0 or (idx + 1) == total_eligible:
                 print(f"[Startup] Processing hotspot {idx + 1} / {total_eligible}")
@@ -184,13 +184,34 @@ def aggregate_sectors(hotspots, proximity_km=0.5):
             avg_viol_div = sum(h["violation_diversity"] for h in c["hotspots"]) / len(c["hotspots"])
             any_eligible = any(h["eligible"] for h in c["hotspots"])
             
+            # Determine sector-level eligibility details based on its constituent hotspots
+            if any(h.get("tier") == 1 for h in c["hotspots"]):
+                sector_tier = 1
+                sector_label = "ML Forecast"
+            elif any(h.get("tier") == 2 for h in c["hotspots"]):
+                sector_tier = 2
+                sector_label = "Statistical Projection"
+            else:
+                sector_tier = 3
+                sector_label = "Evidence Only"
+                
+            if any(h.get("evidence_quality") == "HIGH" for h in c["hotspots"]):
+                sector_quality = "HIGH"
+            elif any(h.get("evidence_quality") == "MEDIUM" for h in c["hotspots"]):
+                sector_quality = "MEDIUM"
+            else:
+                sector_quality = "LOW"
+            
             constituent_locations = []
             for h in c["hotspots"]:
-                constituent_locations.append({
-                    "lat": h["lat_round"],
-                    "lon": h["lon_round"],
-                    "violation_count": h["violation_count"]
-                })
+                if "constituent_locations" in h and h["constituent_locations"]:
+                    constituent_locations.extend(h["constituent_locations"])
+                else:
+                    constituent_locations.append({
+                        "lat": h["lat_round"],
+                        "lon": h["lon_round"],
+                        "violation_count": h["violation_count"]
+                    })
                 
             sectors.append({
                 "police_station": sector_name,
@@ -202,7 +223,10 @@ def aggregate_sectors(hotspots, proximity_km=0.5):
                 "vehicle_diversity": round(avg_veh_div, 3),
                 "violation_diversity": round(avg_viol_div, 3),
                 "eligible": any_eligible,
-                "reason": "Sector contains eligible hotspots." if any_eligible else "No eligible hotspots in sector.",
+                "tier": sector_tier,
+                "label": sector_label,
+                "evidence_quality": sector_quality,
+                "reason": f"Sector forecast capability: {sector_label}.",
                 "constituent_locations": constituent_locations,
                 "is_sector": True
             })
@@ -254,10 +278,13 @@ class APILinkHandler(BaseHTTPRequestHandler):
 
         active_hs = []
         for h in ste_engine.hotspots.values():
-            el, el_reason = ste_engine.evaluate_forecast_eligibility(h["violation_count"], h["observation_span_days"])
+            el, el_reason, tier, label, quality = ste_engine.evaluate_forecast_eligibility(h["violation_count"], h["observation_span_days"], h["active_days"])
             h_copy = dict(h)
             h_copy["eligible"] = el
             h_copy["reason"] = el_reason
+            h_copy["tier"] = tier
+            h_copy["label"] = label
+            h_copy["evidence_quality"] = quality
             
             if hour is not None:
                 win = get_time_window_name(hour)
@@ -272,37 +299,60 @@ class APILinkHandler(BaseHTTPRequestHandler):
         avg_count = round(sum(counts) / total_hotspots, 2) if total_hotspots > 0 else 0
         
         eligible_count = 0
+        blocked_count = 0
+        blocked_reasons = {
+            "Insufficient observations (<50)": 0
+        }
         for h in active_hs:
             if h["eligible"]:
                 eligible_count += 1
+            else:
+                blocked_count += 1
+                blocked_reasons["Insufficient observations (<50)"] += 1
 
         # Recalculate top emerging hotspots for the selected time window (limit to top 30 active for speed)
-        top_eligible = [h for h in active_hs if h["eligible"]][:30]
+        eligible_hs = [h for h in active_hs if h["eligible"]]
+        eligible_hs.sort(key=lambda x: x["violation_count"], reverse=True)
+        top_eligible = eligible_hs[:30]
         temp_emerging = []
         for h in top_eligible:
             inf = forecast_engine.run_inference(h["latitude"], h["longitude"], current_hour=hour)
             if inf.get("eligible"):
+                if inf.get("forecast_type") == "ML Forecast":
+                    prob_val = inf.get("probability", 0.0)
+                    score = prob_val * h["violation_count"]
+                    reason_desc = f"ML Forecast outranks other sectors with {prob_val * 100:.1f}% probability of high activity, historical volume of {h['violation_count']} violations, and span of {h['observation_span_days']} days."
+                else:
+                    window_avg = inf.get("historical_average", 0.0)
+                    score = (window_avg / 10.0) * h["violation_count"]
+                    reason_desc = f"Statistical Projection predicts {inf.get('expected_volume')} violations based on target window historical average of {window_avg} cases, outranking smaller sectors."
+                
                 temp_emerging.append({
                     "hotspot_id": h["hotspot_id"],
                     "police_station": h["police_station"],
                     "lat_round": h["latitude"],
                     "lon_round": h["longitude"],
                     "historical_activity": h["violation_count"],
-                    "probability": inf["probability"],
+                    "probability": inf.get("probability", 0.0) if inf.get("forecast_type") == "ML Forecast" else 0.0,
                     "prediction": inf["prediction"],
                     "target_window": inf["target_window"],
-                    "confidence": inf["confidence"]
+                    "confidence": inf["confidence"],
+                    "forecast_type": inf.get("forecast_type"),
+                    "priority_score": round(score, 2),
+                    "operational_reason": reason_desc
                 })
-        temp_emerging.sort(key=lambda x: x["probability"], reverse=True)
+        temp_emerging.sort(key=lambda x: x["priority_score"], reverse=True)
         top_emerging = temp_emerging[:10]
 
         response = {
             "city_summary": {
                 "total_hotspots": total_hotspots,
                 "forecast_eligible_count": eligible_count,
+                "forecast_blocked_count": blocked_count,
+                "blocked_reason_counts": blocked_reasons,
                 "average_violations": avg_count
             },
-            "current_situation": f"EDIS spatial analysis index contains {total_hotspots} active recorded parking hotspots. Out of these, {eligible_count} hotspots are audited as ready for future predictive forecasting model integration.",
+            "current_situation": f"EDIS spatial analysis index contains {total_hotspots} active recorded parking hotspots. Out of these, {eligible_count} hotspots are forecast ready (Tiers 1 & 2), and {blocked_count} are blocked due to data limits.",
             "top_emerging_hotspots": top_emerging
         }
 
@@ -321,7 +371,7 @@ class APILinkHandler(BaseHTTPRequestHandler):
 
         results = []
         for h in ste_engine.hotspots.values():
-            el, el_reason = ste_engine.evaluate_forecast_eligibility(h["violation_count"], h["observation_span_days"])
+            el, el_reason, tier, label, quality = ste_engine.evaluate_forecast_eligibility(h["violation_count"], h["observation_span_days"], h["active_days"])
             
             v_count = h["violation_count"]
             if hour is not None:
@@ -340,7 +390,11 @@ class APILinkHandler(BaseHTTPRequestHandler):
                 "vehicle_diversity": h["vehicle_diversity"],
                 "violation_diversity": h["violation_diversity"],
                 "eligible": el,
-                "reason": el_reason
+                "tier": tier,
+                "label": label,
+                "evidence_quality": quality,
+                "reason": el_reason,
+                "constituent_locations": h.get("constituent_locations", [])
             })
 
         aggregated_results = aggregate_sectors(results)

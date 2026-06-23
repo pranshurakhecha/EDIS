@@ -20,9 +20,33 @@ class ForecastingPipeline:
         df["created_datetime"] = pd.to_datetime(df["created_datetime"], errors="coerce")
         df = df.dropna(subset=["created_datetime"])
         
-        df["lat_round"] = df["latitude"].round(3)
-        df["lon_round"] = df["longitude"].round(3)
         df["date"] = df["created_datetime"].dt.date
+        
+        print("[ForecastingPipeline] Running DBSCAN clustering...")
+        from sklearn.cluster import DBSCAN
+        
+        # Run DBSCAN on unique coordinates
+        unique_coords = df[['latitude', 'longitude']].drop_duplicates().copy()
+        db = DBSCAN(eps=0.001, min_samples=3, metric='euclidean')
+        unique_coords['cluster'] = db.fit_predict(unique_coords[['latitude', 'longitude']])
+        
+        # Assign unique cluster IDs to noise points (-1)
+        noise_mask = unique_coords['cluster'] == -1
+        num_noise = noise_mask.sum()
+        unique_coords.loc[noise_mask, 'cluster'] = np.arange(100000, 100000 + num_noise)
+        
+        # Calculate centroids for each cluster
+        cluster_centroids = unique_coords.groupby('cluster')[['latitude', 'longitude']].mean().reset_index()
+        cluster_centroids = cluster_centroids.rename(columns={'latitude': 'centroid_lat', 'longitude': 'centroid_lon'})
+        
+        # Merge cluster and centroid information back to unique coordinates
+        unique_coords = unique_coords.merge(cluster_centroids, on='cluster')
+        
+        # Merge cluster and centroid back to main df
+        df = df.merge(unique_coords, on=['latitude', 'longitude'], how='left')
+        
+        df["lat_round"] = df["centroid_lat"].round(4)
+        df["lon_round"] = df["centroid_lon"].round(4)
 
         # Identify eligible hotspots
         grouped = df.groupby(["lat_round", "lon_round"])
@@ -64,7 +88,7 @@ class ForecastingPipeline:
         # Merge basic stations
         station_map = df_el.groupby(["lat_round", "lon_round"])["police_station"].first().to_dict()
         counts["police_station"] = counts.apply(lambda r: station_map.get((r["lat_round"], r["lon_round"]), "Unknown"), axis=1)
-        counts["hotspot_id"] = counts.apply(lambda r: f"HS_{r['lat_round']:.3f}_{r['lon_round']:.3f}", axis=1)
+        counts["hotspot_id"] = counts.apply(lambda r: f"HS_{r['lat_round']:.4f}_{r['lon_round']:.4f}", axis=1)
         
         # Temporal features
         counts["date_parsed"] = pd.to_datetime(counts["date"])

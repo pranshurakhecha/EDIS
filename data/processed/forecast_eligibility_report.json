@@ -1,0 +1,21 @@
+{
+  "total_hotspots": 1818,
+  "count_thresholds": {
+    ">=20": 311,
+    ">=50": 203,
+    ">=100": 140,
+    ">=200": 95
+  },
+  "span_thresholds": {
+    ">=7 days": 660,
+    ">=14 days": 644,
+    ">=30 days": 607,
+    ">=60 days": 524
+  },
+  "combined_thresholds": {
+    "count>=20 AND span>=7": 307,
+    "count>=50 AND span>=14": 202,
+    "count>=100 AND span>=30": 139,
+    "count>=200 AND span>=60": 95
+  }
+}

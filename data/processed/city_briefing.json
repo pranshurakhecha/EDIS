@@ -1,0 +1,72 @@
+{
+    "city_summary": {
+        "total_hotspots": 7814,
+        "priority_1_hotspots": 783,
+        "average_impact_index": 18.05
+    },
+    "current_situation": "EDIS analyzed 7,814 parking hotspots across the city. 783 locations were classified as Priority 1 hotspots requiring immediate attention. The highest-impact hotspot recorded 4,411 parking violations and achieved a Parking Impact Index of 100.00.",
+    "why_edis_is_concerned": "Parking violations are concentrated within a relatively small set of high-impact locations. These hotspots exhibit elevated violation density, congestion impact, and intelligence scores, indicating a greater likelihood of parking-induced traffic disruption.",
+    "operational_insight": "While most hotspots fall within routine monitoring thresholds, 783 Priority 1 locations and 1,171 Priority 2 locations account for a significant share of observed parking pressure. Targeted enforcement at these locations is likely to produce the greatest operational benefit.",
+    "top_attention_areas": [
+        {
+            "impact_index": 100.0,
+            "priority": "P1",
+            "violations": 4411,
+            "impact_score": 8889.0
+        },
+        {
+            "impact_index": 91.72,
+            "priority": "P1",
+            "violations": 3745,
+            "impact_score": 6213.0
+        },
+        {
+            "impact_index": 88.33,
+            "priority": "P1",
+            "violations": 3343,
+            "impact_score": 3769.0
+        },
+        {
+            "impact_index": 88.19,
+            "priority": "P1",
+            "violations": 3181,
+            "impact_score": 4557.0
+        },
+        {
+            "impact_index": 82.87,
+            "priority": "P1",
+            "violations": 3280,
+            "impact_score": 3679.0
+        },
+        {
+            "impact_index": 82.85,
+            "priority": "P1",
+            "violations": 1926,
+            "impact_score": 5751.0
+        },
+        {
+            "impact_index": 82.66,
+            "priority": "P1",
+            "violations": 2366,
+            "impact_score": 3202.0
+        },
+        {
+            "impact_index": 81.79,
+            "priority": "P1",
+            "violations": 1907,
+            "impact_score": 4141.0
+        },
+        {
+            "impact_index": 81.17,
+            "priority": "P1",
+            "violations": 2375,
+            "impact_score": 2835.0
+        },
+        {
+            "impact_index": 78.8,
+            "priority": "P1",
+            "violations": 1630,
+            "impact_score": 3311.0
+        }
+    ]
+}

@@ -1,0 +1,15 @@
+{
+  "Accuracy": 0.9258,
+  "Precision": 0.5382,
+  "Recall": 0.6037,
+  "F1": 0.5691,
+  "ROC-AUC": 0.9197,
+  "PR-AUC": 0.644,
+  "decision_threshold": 0.68,
+  "train_samples": 64384,
+  "test_samples": 16097,
+  "positive_ratio": 0.0812,
+  "target_threshold": 5,
+  "model_version": "1.0.0",
+  "trained_at": "2026-06-23 09:02:09"
+}

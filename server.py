@@ -1,157 +1,212 @@
 import os
 import sys
 import json
-import csv
-import datetime
+import time
+import threading
 from http.server import HTTPServer, BaseHTTPRequestHandler
 import urllib.parse
 
 # Compute base directory (workspace root) before changing cwd
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 
-# Ensure current working directory is set to 'dashboard' so that relative paths in src/ (like ../models/ or ../data/) resolve correctly.
-if os.path.exists(os.path.join(BASE_DIR, "dashboard")):
-    os.chdir(os.path.join(BASE_DIR, "dashboard"))
+# Ensure current working directory is set to 'src' so that relative paths resolve correctly.
+if os.path.exists(os.path.join(BASE_DIR, "src")):
+    os.chdir(os.path.join(BASE_DIR, "src"))
     print(f"Working directory changed to: {os.getcwd()}")
 
 # Add the workspace root and src directory to the Python path
 sys.path.append(os.path.join(BASE_DIR, "src"))
 
+_emerging_hotspots = []
+ste_engine = None
+forecast_engine = None
+
+EMERGING_HOTSPOTS_CACHE = os.path.join(BASE_DIR, "data", "processed", "emerging_hotspots_cache.json")
+
+def check_emerging_hotspots_cache_valid():
+    if not os.path.exists(EMERGING_HOTSPOTS_CACHE):
+        return False
+        
+    mtime_cache = os.path.getmtime(EMERGING_HOTSPOTS_CACHE)
+    
+    # Check violations.csv
+    violations_csv = os.path.join(BASE_DIR, "data", "raw", "violations.csv")
+    if os.path.exists(violations_csv) and os.path.getmtime(violations_csv) > mtime_cache:
+        return False
+        
+    # Check forecast model
+    model_path = os.path.join(BASE_DIR, "models", "high_activity_forecast.pkl")
+    if os.path.exists(model_path) and os.path.getmtime(model_path) > mtime_cache:
+        return False
+        
+    return True
+
+def precompute_hotspots_thread():
+    global _emerging_hotspots
+    try:
+        t_start = time.time()
+        print("[Startup] Precomputing emerging hotspots ranking...")
+        
+        eligible_hotspots = []
+        for key, h in ste_engine.hotspots.items():
+            el, _ = ste_engine.evaluate_forecast_eligibility(h["violation_count"], h["observation_span_days"])
+            if el:
+                eligible_hotspots.append(h)
+        
+        total_eligible = len(eligible_hotspots)
+        print(f"[Startup] Found {total_eligible} eligible hotspots to process.")
+        
+        temp_hotspots = []
+        for idx, h in enumerate(eligible_hotspots):
+            inf = forecast_engine.run_inference(h["latitude"], h["longitude"])
+            if inf.get("eligible"):
+                temp_hotspots.append({
+                    "hotspot_id": h["hotspot_id"],
+                    "police_station": h["police_station"],
+                    "lat_round": h["latitude"],
+                    "lon_round": h["longitude"],
+                    "historical_activity": h["violation_count"],
+                    "probability": inf["probability"],
+                    "prediction": inf["prediction"],
+                    "target_window": inf["target_window"],
+                    "confidence": inf["confidence"]
+                })
+            if (idx + 1) % 100 == 0 or (idx + 1) == total_eligible:
+                print(f"[Startup] Processing hotspot {idx + 1} / {total_eligible}")
+                
+        # Sort descending by forecast probability
+        temp_hotspots.sort(key=lambda x: x["probability"], reverse=True)
+        _emerging_hotspots = temp_hotspots
+        
+        # Save cache
+        try:
+            print("[Startup] Saving emerging hotspots ranking to cache...")
+            os.makedirs(os.path.dirname(EMERGING_HOTSPOTS_CACHE), exist_ok=True)
+            with open(EMERGING_HOTSPOTS_CACHE, "w", encoding="utf-8") as f:
+                json.dump(_emerging_hotspots, f, indent=2)
+            print("[Startup] Emerging hotspots ranking cache saved successfully.")
+        except Exception as cache_err:
+            print(f"Error saving emerging hotspots cache: {cache_err}", file=sys.stderr)
+            
+        print(f"[Startup] Completed in {time.time() - t_start:.2f} sec")
+        print(f"Configured {len(_emerging_hotspots)} emerging hotspots in cache.")
+    except Exception as e:
+        print(f"Error computing emerging hotspots: {e}", file=sys.stderr)
+
 try:
-    from edis_engine import EDISEngine
-    edis_engine = EDISEngine()
-    print("EDIS Engine loaded successfully.")
+    from spatial_temporal_engine import SpatialTemporalEngine
+    from forecast_engine import ForecastEngine
+    
+    t_dataset = time.time()
+    print("[Startup] Loading dataset...")
+    ste_engine = SpatialTemporalEngine()
+    print(f"[Startup] Completed in {time.time() - t_dataset:.2f} sec")
+    
+    t_model = time.time()
+    print("[Startup] Loading forecast model...")
+    forecast_engine = ForecastEngine(spatial_temporal_engine=ste_engine)
+    print(f"[Startup] Completed in {time.time() - t_model:.2f} sec")
+    
+    print("EDIS Engines loaded successfully.")
+    
+    # Check if cache is valid
+    if check_emerging_hotspots_cache_valid():
+        t_cache = time.time()
+        print("[Startup] Loading emerging hotspots ranking from cache...")
+        try:
+            with open(EMERGING_HOTSPOTS_CACHE, "r", encoding="utf-8") as f:
+                _emerging_hotspots = json.load(f)
+            print(f"[Startup] Completed in {time.time() - t_cache:.4f} sec")
+            print(f"Configured {len(_emerging_hotspots)} emerging hotspots in cache.")
+        except Exception as e:
+            print(f"Error loading cache, recalculating: {e}", file=sys.stderr)
+            threading.Thread(target=precompute_hotspots_thread, daemon=True).start()
+    else:
+        # Recompute in background thread
+        threading.Thread(target=precompute_hotspots_thread, daemon=True).start()
+    
 except Exception as e:
-    edis_engine = None
+    ste_engine = None
+    forecast_engine = None
+    _emerging_hotspots = []
     import traceback
     traceback.print_exc()
-    print(f"Error loading EDIS Engine: {e}", file=sys.stderr)
+    print(f"Error loading EDIS Engines: {e}", file=sys.stderr)
 
-def read_csv_file(filename):
-    filepath = os.path.join(BASE_DIR, "data", "processed", filename)
-    if not os.path.exists(filepath):
-        print(f"File not found: {filepath}", file=sys.stderr)
-        return []
-    try:
-        with open(filepath, mode='r', encoding='utf-8') as f:
-            reader = csv.DictReader(f)
-            return list(reader)
-    except Exception as e:
-        print(f"Error reading {filename}: {e}", file=sys.stderr)
-        return []
+def get_time_window_name(h):
+    if 6 <= h < 11: return "Morning Peak"
+    elif 11 <= h < 16: return "Midday"
+    elif 16 <= h < 21: return "Evening Peak"
+    else: return "Night Shift"
 
-def calculate_parking_impact_score(violation_count, impact_score, vehicle_diversity, violation_diversity, police_station):
-    try:
-        count = float(violation_count or 0)
-    except:
-        count = 0.0
-    try:
-        raw_impact = float(impact_score or 0)
-    except:
-        raw_impact = 0.0
-    try:
-        veh_div = float(vehicle_diversity or 0.5)
-    except:
-        veh_div = 0.5
-    try:
-        viol_div = float(violation_diversity or 0.5)
-    except:
-        viol_div = 0.5
-
-    # 1. Violation Intensity (30% weight) - scales with violation count up to 150
-    violation_intensity = min(count / 150.0, 1.0) * 30.0
-
-    # 2. Predicted Traffic Demand (30% weight) - scales with predictive model impact
-    normalized_impact = raw_impact / 150.0 if raw_impact > 10.0 else raw_impact
-    traffic_demand = min(normalized_impact, 1.0) * 30.0
-
-    # 3. Road Characteristics (20% weight) - major corridors score higher
-    road_characteristics = 8.0
-    station_lower = (police_station or '').lower()
-    if any(s in station_lower for s in ['chamarajpet', 'shivajinagar', 'city market', 'upparpet']):
-        road_characteristics = 20.0
-    elif any(s in station_lower for s in ['adugodi', 'ashok nagar', 'bellandur', 'hsr']):
-        road_characteristics = 15.0
-    elif any(s in station_lower for s in ['banaswadi', 'basavanagudi', 'jayanagara']):
-        road_characteristics = 12.0
-
-    # 4. Lane Availability (20% weight) - higher diversity of blockage reduces availability
-    lane_blockage_factor = 0.3 + 0.7 * max(veh_div, viol_div)
-    lane_availability = (1.0 - min(lane_blockage_factor, 1.0)) * 20.0
-
-    total_score = violation_intensity + traffic_demand + road_characteristics + lane_availability
-    return round(min(max(total_score, 0.0), 100.0), 1)
-
-_city_briefing = {}
-_hotspot_stories = []
-_parking_intelligence = []
-
-def load_data_cache():
-    global _city_briefing, _hotspot_stories, _parking_intelligence
-    # Read city_briefing.json
-    briefing_path = os.path.join(BASE_DIR, "data", "processed", "city_briefing.json")
-    if os.path.exists(briefing_path):
-        try:
-            with open(briefing_path, 'r', encoding='utf-8') as f:
-                _city_briefing = json.load(f)
-        except Exception as e:
-            print(f"Error reading city_briefing.json: {e}", file=sys.stderr)
-            _city_briefing = {}
-    else:
-        _city_briefing = {}
-
-    # Read hotspot_stories.csv
-    stories_path = os.path.join(BASE_DIR, "data", "processed", "hotspot_stories.csv")
-    if os.path.exists(stories_path):
-        try:
-            with open(stories_path, mode='r', encoding='utf-8') as f:
-                reader = csv.DictReader(f)
-                _hotspot_stories = list(reader)
-                for hs in _hotspot_stories:
-                    try:
-                        hs['parking_impact_score'] = float(hs.get('parking_impact_index', 0))
-                    except:
-                        hs['parking_impact_score'] = 0.0
-        except Exception as e:
-            print(f"Error reading hotspot_stories.csv: {e}", file=sys.stderr)
-
-    # Read parking_intelligence.csv
-    intel_path = os.path.join(BASE_DIR, "data", "processed", "parking_intelligence.csv")
-    if os.path.exists(intel_path):
-        try:
-            with open(intel_path, mode='r', encoding='utf-8') as f:
-                reader = csv.DictReader(f)
-                _parking_intelligence = list(reader)
-        except Exception as e:
-            print(f"Error reading parking_intelligence.csv: {e}", file=sys.stderr)
-
-    # Enrich top_attention_areas in _city_briefing with hotspot details
-    if _city_briefing and "top_attention_areas" in _city_briefing and _hotspot_stories:
-        for area in _city_briefing["top_attention_areas"]:
-            impact_index = area.get("impact_index")
-            violations = area.get("violations")
-            if impact_index is not None and violations is not None:
-                # Find matching story
-                for hs in _hotspot_stories:
-                    try:
-                        hs_violations = int(hs.get("violation_count", 0))
-                        hs_impact_index = float(hs.get("parking_impact_index", 0))
-                        if hs_violations == int(violations) and abs(hs_impact_index - float(impact_index)) < 0.05:
-                            # Match found! Copy metadata
-                            area["police_station"] = hs.get("police_station", "No Station")
-                            area["lat_round"] = float(hs.get("lat_round", 0.0))
-                            area["lon_round"] = float(hs.get("lon_round", 0.0))
-                            area["why_it_matters"] = hs.get("why_it_matters", "")
-                            area["situation"] = hs.get("situation", "")
-                            area["story_why_it_matters"] = hs.get("story_why_it_matters", "")
-                            area["enforcement_focus"] = hs.get("enforcement_focus", "")
-                            area["operational_note"] = hs.get("operational_note", "")
-                            break
-                    except (ValueError, TypeError):
-                        continue
-
-# Load cache immediately on startup
-load_data_cache()
+def aggregate_sectors(hotspots, proximity_km=0.5):
+    import math
+    by_station = {}
+    for h in hotspots:
+        ps = h["police_station"]
+        if ps not in by_station:
+            by_station[ps] = []
+        by_station[ps].append(h)
+        
+    sectors = []
+    for ps, hs_list in by_station.items():
+        clusters = []
+        for h in hs_list:
+            lat = h["lat_round"]
+            lon = h["lon_round"]
+            found = False
+            for c in clusters:
+                dist_km = math.sqrt((c["center_lat"] - lat)**2 + (c["center_lon"] - lon)**2) * 111.0
+                if dist_km <= proximity_km:
+                    c["hotspots"].append(h)
+                    c["center_lat"] = sum(x["lat_round"] for x in c["hotspots"]) / len(c["hotspots"])
+                    c["center_lon"] = sum(x["lon_round"] for x in c["hotspots"]) / len(c["hotspots"])
+                    found = True
+                    break
+            if not found:
+                clusters.append({
+                    "center_lat": lat,
+                    "center_lon": lon,
+                    "hotspots": [h]
+                })
+        
+        for idx, c in enumerate(clusters):
+            # Name: if only one cluster for this station, "{police_station} Sector".
+            # If multiple, "{police_station} Sector {A, B, C...}"
+            sector_name = f"{ps} Sector"
+            if len(clusters) > 1:
+                sector_name = f"{ps} Sector {chr(65 + idx)}"
+                
+            total_violations = sum(h["violation_count"] for h in c["hotspots"])
+            total_active_days = max(h["active_days"] for h in c["hotspots"])
+            total_span_days = max(h["observation_span_days"] for h in c["hotspots"])
+            avg_veh_div = sum(h["vehicle_diversity"] for h in c["hotspots"]) / len(c["hotspots"])
+            avg_viol_div = sum(h["violation_diversity"] for h in c["hotspots"]) / len(c["hotspots"])
+            any_eligible = any(h["eligible"] for h in c["hotspots"])
+            
+            constituent_locations = []
+            for h in c["hotspots"]:
+                constituent_locations.append({
+                    "lat": h["lat_round"],
+                    "lon": h["lon_round"],
+                    "violation_count": h["violation_count"]
+                })
+                
+            sectors.append({
+                "police_station": sector_name,
+                "lat_round": round(c["center_lat"], 4),
+                "lon_round": round(c["center_lon"], 4),
+                "violation_count": total_violations,
+                "active_days": total_active_days,
+                "observation_span_days": total_span_days,
+                "vehicle_diversity": round(avg_veh_div, 3),
+                "violation_diversity": round(avg_viol_div, 3),
+                "eligible": any_eligible,
+                "reason": "Sector contains eligible hotspots." if any_eligible else "No eligible hotspots in sector.",
+                "constituent_locations": constituent_locations,
+                "is_sector": True
+            })
+    return sectors
 
 class APILinkHandler(BaseHTTPRequestHandler):
     def end_headers(self):
@@ -167,21 +222,14 @@ class APILinkHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         parsed_path = urllib.parse.urlparse(self.path)
         path = parsed_path.path
+        query = urllib.parse.parse_qs(parsed_path.query)
 
         if path == "/api/briefing" or path == "/api/city-briefing":
-            self.handle_briefing()
-        elif path == "/api/hotspot-stories":
-            self.handle_hotspot_stories()
-        elif path == "/api/parking-intelligence":
-            self.handle_parking_intelligence()
+            self.handle_briefing(query)
         elif path == "/api/hotspots":
-            self.handle_hotspots()
-        elif path == "/api/stations":
-            self.handle_stations()
-        elif path == "/api/allocations":
-            self.handle_allocations()
-        elif path == "/api/risk":
-            self.handle_risk()
+            self.handle_hotspots(query)
+        elif path == "/api/forecast-eligibility":
+            self.handle_forecast_eligibility()
         else:
             self.send_error(404, "Endpoint not found")
 
@@ -189,190 +237,193 @@ class APILinkHandler(BaseHTTPRequestHandler):
         parsed_path = urllib.parse.urlparse(self.path)
         path = parsed_path.path
 
-        if path == "/api/analyze":
-            self.handle_analyze()
+        if path == "/api/location-analysis":
+            self.handle_location_analysis()
+        elif path == "/api/forecast":
+            self.handle_forecast()
         else:
             self.send_error(404, "Endpoint not found")
 
-    def handle_briefing(self):
-        # Build enriched briefing response
-        response = {
-            **_city_briefing,
-            "total_hotspots_count": len(_hotspot_stories),
-            "active_hotspots_count": sum(1 for h in _hotspot_stories if h.get('priority') in ['P1', 'P2', 'P3']),
-            "critical_hotspots_count": sum(1 for h in _hotspot_stories if h.get('priority') == 'P1'),
-            "total_stations": 24,
-            "stations_under_pressure": 8,
-            "avg_intel_score": 0.745,
-            "recommended_action": "Immediate Review requested for high score zones in Chamarajpet and Yelahanka.",
-            "recent_findings": [
-                {
-                    "time": "18:30",
-                    "police_station": hs.get("police_station", "No Station"),
-                    "violation_count": hs.get("violation_count", 0),
-                    "intelligence_score": float(hs.get("intelligence_score", 0)),
-                    "parking_impact_score": float(hs.get("parking_impact_index", 0)),
-                    "priority": hs.get("priority", "P4"),
-                    "recommended_action": hs.get("recommended_attention", "Routine Monitoring")
-                }
-                for hs in [h for h in _hotspot_stories if h.get('priority') == 'P1'][:5]
-            ]
-        }
-        self.send_response(200)
-        self.send_header('Content-Type', 'application/json')
-        self.end_headers()
-        self.wfile.write(json.dumps(response).encode('utf-8'))
+    def handle_briefing(self, query):
+        if not ste_engine:
+            self.send_error(500, "Engine not loaded")
+            return
 
-    def handle_hotspots(self):
-        self.send_response(200)
-        self.send_header('Content-Type', 'application/json')
-        self.end_headers()
-        self.wfile.write(json.dumps(_hotspot_stories).encode('utf-8'))
+        hour_str = query.get('hour', [None])[0]
+        hour = int(hour_str) if hour_str is not None else None
 
-    def handle_hotspot_stories(self):
-        parsed_url = urllib.parse.urlparse(self.path)
-        query_params = urllib.parse.parse_qs(parsed_url.query)
+        active_hs = []
+        for h in ste_engine.hotspots.values():
+            el, el_reason = ste_engine.evaluate_forecast_eligibility(h["violation_count"], h["observation_span_days"])
+            h_copy = dict(h)
+            h_copy["eligible"] = el
+            h_copy["reason"] = el_reason
+            
+            if hour is not None:
+                win = get_time_window_name(hour)
+                h_copy["violation_count"] = h["operational_windows"].get(win, 0)
+                if h_copy["violation_count"] > 0:
+                    active_hs.append(h_copy)
+            else:
+                active_hs.append(h_copy)
 
-        try:
-            page = int(query_params.get('page', [1])[0])
-        except ValueError:
-            page = 1
-        try:
-            per_page = int(query_params.get('per_page', [20])[0])
-        except ValueError:
-            per_page = 20
-
-        priority_filter = query_params.get('priority', [None])[0]
-        station_filter = query_params.get('station', [None])[0]
-        search_filter = query_params.get('search', [None])[0]
-
-        filtered_stories = _hotspot_stories
-
-        if priority_filter and priority_filter != 'All':
-            filtered_stories = [s for s in filtered_stories if s.get('priority') == priority_filter]
-
-        if station_filter and station_filter != 'All':
-            station_filter_lower = station_filter.lower()
-            filtered_stories = [s for s in filtered_stories if station_filter_lower in s.get('police_station', '').lower()]
-
-        if search_filter:
-            search_filter_lower = search_filter.lower()
-            filtered_stories = [s for s in filtered_stories if (
-                search_filter_lower in s.get('police_station', '').lower() or
-                search_filter_lower in s.get('why_it_matters', '').lower() or
-                search_filter_lower in s.get('situation', '').lower() or
-                search_filter_lower in s.get('story_why_it_matters', '').lower()
-            )]
-
-        total_count = len(filtered_stories)
-        start_idx = (page - 1) * per_page
-        end_idx = start_idx + per_page
-        paginated_stories = filtered_stories[start_idx:end_idx]
-
-        response = {
-            "total_count": total_count,
-            "page": page,
-            "per_page": per_page,
-            "total_pages": (total_count + per_page - 1) // per_page,
-            "results": paginated_stories
-        }
-
-        self.send_response(200)
-        self.send_header('Content-Type', 'application/json')
-        self.end_headers()
-        self.wfile.write(json.dumps(response).encode('utf-8'))
-
-    def handle_parking_intelligence(self):
-        parsed_url = urllib.parse.urlparse(self.path)
-        query_params = urllib.parse.parse_qs(parsed_url.query)
-        priority_filter = query_params.get('priority', [None])[0]
-        station_filter = query_params.get('station', [None])[0]
-
-        filtered = _parking_intelligence
-        if priority_filter and priority_filter != 'All':
-            filtered = [s for s in filtered if s.get('priority') == priority_filter]
-        if station_filter and station_filter != 'All':
-            station_filter_lower = station_filter.lower()
-            filtered = [s for s in filtered if station_filter_lower in s.get('police_station', '').lower()]
-
-        self.send_response(200)
-        self.send_header('Content-Type', 'application/json')
-        self.end_headers()
-        self.wfile.write(json.dumps(filtered).encode('utf-8'))
-
-    def handle_stations(self):
-        stations = read_csv_file("station_inventory.csv")
-        for s in stations:
-            for k in ['officers', 'tow_trucks', 'spare_officers', 'spare_trucks', 'required_officers', 'required_trucks']:
-                if k in s:
-                    del s[k]
-        self.send_response(200)
-        self.send_header('Content-Type', 'application/json')
-        self.end_headers()
-        self.wfile.write(json.dumps(stations).encode('utf-8'))
-
-    def handle_allocations(self):
-        allocations = read_csv_file("allocation_plan.csv")
-        for a in allocations:
-            for k in ['required_officers', 'required_trucks']:
-                if k in a:
-                    del a[k]
-        self.send_response(200)
-        self.send_header('Content-Type', 'application/json')
-        self.end_headers()
-        self.wfile.write(json.dumps(allocations).encode('utf-8'))
-
-    def handle_risk(self):
-        risk = read_csv_file("risk_prediction_output.csv")
-        for r in risk:
-            for k in ['predicted_officers', 'predicted_tow_trucks']:
-                if k in r:
-                    del r[k]
-            r['future_action'] = "Pre-emptive assessment of parking demand based on predictive analysis."
-        self.send_response(200)
-        self.send_header('Content-Type', 'application/json')
-        self.end_headers()
-        self.wfile.write(json.dumps(risk).encode('utf-8'))
-
-    def handle_analyze(self):
-        content_length = int(self.headers['Content-Length'])
-        post_data = self.rfile.read(content_length)
+        total_hotspots = len(active_hs)
+        counts = [h["violation_count"] for h in active_hs]
+        avg_count = round(sum(counts) / total_hotspots, 2) if total_hotspots > 0 else 0
         
-        try:
-            req_data = json.loads(post_data.decode('utf-8'))
-        except Exception as e:
-            self.send_error(400, f"Invalid JSON body: {e}")
+        eligible_count = 0
+        for h in active_hs:
+            if h["eligible"]:
+                eligible_count += 1
+
+        # Recalculate top emerging hotspots for the selected time window (limit to top 30 active for speed)
+        top_eligible = [h for h in active_hs if h["eligible"]][:30]
+        temp_emerging = []
+        for h in top_eligible:
+            inf = forecast_engine.run_inference(h["latitude"], h["longitude"], current_hour=hour)
+            if inf.get("eligible"):
+                temp_emerging.append({
+                    "hotspot_id": h["hotspot_id"],
+                    "police_station": h["police_station"],
+                    "lat_round": h["latitude"],
+                    "lon_round": h["longitude"],
+                    "historical_activity": h["violation_count"],
+                    "probability": inf["probability"],
+                    "prediction": inf["prediction"],
+                    "target_window": inf["target_window"],
+                    "confidence": inf["confidence"]
+                })
+        temp_emerging.sort(key=lambda x: x["probability"], reverse=True)
+        top_emerging = temp_emerging[:10]
+
+        response = {
+            "city_summary": {
+                "total_hotspots": total_hotspots,
+                "forecast_eligible_count": eligible_count,
+                "average_violations": avg_count
+            },
+            "current_situation": f"EDIS spatial analysis index contains {total_hotspots} active recorded parking hotspots. Out of these, {eligible_count} hotspots are audited as ready for future predictive forecasting model integration.",
+            "top_emerging_hotspots": top_emerging
+        }
+
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.end_headers()
+        self.wfile.write(json.dumps(response).encode('utf-8'))
+
+    def handle_hotspots(self, query):
+        if not ste_engine:
+            self.send_error(500, "Engine not loaded")
             return
 
-        violation_count = req_data.get("violation_count", 45)
-        vehicle_types = req_data.get("vehicle_types", ["Car"])
-        violation_types = req_data.get("violation_types", ["Illegal Parking"])
-        current_cases = req_data.get("current_cases", 80)
+        hour_str = query.get('hour', [None])[0]
+        hour = int(hour_str) if hour_str is not None else None
 
-        if edis_engine is None:
-            self.send_error(500, "EDIS Engine backend is not loaded.")
+        results = []
+        for h in ste_engine.hotspots.values():
+            el, el_reason = ste_engine.evaluate_forecast_eligibility(h["violation_count"], h["observation_span_days"])
+            
+            v_count = h["violation_count"]
+            if hour is not None:
+                win = get_time_window_name(hour)
+                v_count = h["operational_windows"].get(win, 0)
+                if v_count == 0:
+                    continue # Skip hotspots with 0 violations in this window
+                
+            results.append({
+                "police_station": h["police_station"],
+                "lat_round": h["latitude"],
+                "lon_round": h["longitude"],
+                "violation_count": v_count,
+                "active_days": h["active_days"],
+                "observation_span_days": h["observation_span_days"],
+                "vehicle_diversity": h["vehicle_diversity"],
+                "violation_diversity": h["violation_diversity"],
+                "eligible": el,
+                "reason": el_reason
+            })
+
+        aggregated_results = aggregate_sectors(results)
+
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.end_headers()
+        self.wfile.write(json.dumps(aggregated_results).encode('utf-8'))
+
+    def handle_forecast_eligibility(self):
+        filepath = os.path.join(BASE_DIR, "data", "processed", "forecast_eligibility_report.json")
+        if not os.path.exists(filepath):
+            self.send_error(404, "Forecast eligibility report not found.")
             return
 
         try:
-            result = edis_engine.analyze_incident(
-                violation_count=int(violation_count),
-                vehicle_types=vehicle_types,
-                violation_types=violation_types,
-                current_cases=int(current_cases)
-            )
+            with open(filepath, 'r', encoding='utf-8') as f:
+                report = json.load(f)
             self.send_response(200)
             self.send_header('Content-Type', 'application/json')
             self.end_headers()
-            self.wfile.write(json.dumps(result).encode('utf-8'))
+            self.wfile.write(json.dumps(report).encode('utf-8'))
         except Exception as e:
-            import traceback
-            traceback.print_exc()
-            self.send_error(500, f"Analysis failed: {e}")
+            self.send_error(500, f"Error reading report: {e}")
+
+    def handle_location_analysis(self):
+        if not ste_engine:
+            self.send_error(500, "Engine not loaded")
+            return
+
+        content_length = int(self.headers['Content-Length'])
+        post_data = self.rfile.read(content_length)
+        try:
+            req_data = json.loads(post_data.decode('utf-8')) if post_data else {}
+        except Exception as e:
+            self.send_error(400, f"Invalid JSON: {e}")
+            return
+
+        lat = float(req_data.get("latitude", 12.9716))
+        lon = float(req_data.get("longitude", 77.5946))
+        hour_str = req_data.get("hour")
+        hour = int(hour_str) if hour_str is not None else None
+
+        result = ste_engine.get_hotspot_intelligence(lat, lon, hour=hour)
+        if not result:
+            self.send_error(404, "Hotspot calibration failed")
+            return
+
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.end_headers()
+        self.wfile.write(json.dumps(result).encode('utf-8'))
+
+    def handle_forecast(self):
+        if not forecast_engine:
+            self.send_error(500, "Forecast engine not loaded")
+            return
+
+        content_length = int(self.headers['Content-Length'])
+        post_data = self.rfile.read(content_length)
+        try:
+            req_data = json.loads(post_data.decode('utf-8')) if post_data else {}
+        except Exception as e:
+            self.send_error(400, f"Invalid JSON: {e}")
+            return
+
+        lat = float(req_data.get("latitude", 12.9716))
+        lon = float(req_data.get("longitude", 77.5946))
+        hour_str = req_data.get("hour")
+        hour = int(hour_str) if hour_str is not None else None
+
+        result = forecast_engine.run_inference(lat, lon, current_hour=hour)
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.end_headers()
+        self.wfile.write(json.dumps(result).encode('utf-8'))
 
 def run(port=8000):
     server_address = ('', port)
     httpd = HTTPServer(server_address, APILinkHandler)
-    print(f"Starting server on port {port}...")
+    print("[Startup] Starting HTTP server...")
+    print(f"[Startup] Ready (listening on port {port})")
+    print("[Startup] READY")
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

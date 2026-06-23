@@ -1,0 +1,64 @@
+{
+  "class_balances": {
+    "Target A (>= 3)": {
+      "positive_count": 20780,
+      "negative_count": 323146,
+      "positive_ratio": 0.0604,
+      "class_balance": "6% Pos / 93% Neg"
+    },
+    "Target B (>= 5)": {
+      "positive_count": 13076,
+      "negative_count": 330850,
+      "positive_ratio": 0.038,
+      "class_balance": "3% Pos / 96% Neg"
+    },
+    "Target C (>= 10)": {
+      "positive_count": 5300,
+      "negative_count": 338626,
+      "positive_ratio": 0.0154,
+      "class_balance": "1% Pos / 98% Neg"
+    }
+  },
+  "evaluation_results": {
+    "Naive Baseline": {
+      "Accuracy": 0.9295,
+      "Precision": 0.011,
+      "Recall": 0.0111,
+      "F1": 0.011,
+      "ROC-AUC": 0.5,
+      "PR-AUC": 0.0354
+    },
+    "Logistic Regression": {
+      "Accuracy": 0.9647,
+      "Precision": 0.5205,
+      "Recall": 0.0521,
+      "F1": 0.0947,
+      "ROC-AUC": 0.7875,
+      "PR-AUC": 0.1803
+    },
+    "Random Forest": {
+      "Accuracy": 0.9657,
+      "Precision": 0.6808,
+      "Recall": 0.0595,
+      "F1": 0.1094,
+      "ROC-AUC": 0.8809,
+      "PR-AUC": 0.3023
+    },
+    "LightGBM": {
+      "Accuracy": "N/A",
+      "Precision": "N/A",
+      "Recall": "N/A",
+      "F1": "N/A",
+      "ROC-AUC": "N/A",
+      "PR-AUC": "N/A"
+    },
+    "XGBoost": {
+      "Accuracy": "N/A",
+      "Precision": "N/A",
+      "Recall": "N/A",
+      "F1": "N/A",
+      "ROC-AUC": "N/A",
+      "PR-AUC": "N/A"
+    }
+  }
+}

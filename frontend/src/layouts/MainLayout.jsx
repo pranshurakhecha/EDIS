@@ -2,21 +2,11 @@ import React from 'react';
 import { 
   Shield, 
   MapPin, 
-  Users, 
   TrendingUp, 
-  Cpu, 
   Radio
 } from 'lucide-react';
 
-export default function MainLayout({ activeTab, setActiveTab, isBackendConnected, children }) {
-  const menuItems = [
-    { id: 'CommandCenter', label: 'Command Center', icon: Shield, desc: 'City Congestion Briefing' },
-    { id: 'HotspotIntelligence', label: 'Hotspot Intelligence', icon: MapPin, desc: 'Prioritized Violation Sectors' },
-    { id: 'ResourceCommand', label: 'Resource Command', icon: Users, desc: 'Sector Flow Capacity & Load' },
-    { id: 'PredictiveRisk', label: 'Congestion Forecast', icon: TrendingUp, desc: 'Congestion Risk Forecast' },
-    { id: 'LiveAnalysis', label: 'Live Incident Analysis', icon: Cpu, desc: 'Explainable Impact Assessment' }
-  ];
-
+export default function MainLayout({ activeTab, isBackendConnected, children }) {
   return (
     <div className="app-container">
       {/* Sidebar Navigation */}
@@ -24,34 +14,35 @@ export default function MainLayout({ activeTab, setActiveTab, isBackendConnected
         <div className="sidebar-header">
           <div className="sidebar-title">
             <Radio className="animate-pulse" style={{ color: '#E11D48', marginRight: '4px' }} size={20} />
-            <span>EDIS PLATFORM</span>
+            <span>EDIS OPERATIONS</span>
           </div>
-          <div className="sidebar-subtitle">PARKING CONGESTION INTELLIGENCE</div>
+          <div className="sidebar-subtitle">Traffic Command Center</div>
         </div>
 
         <nav className="sidebar-menu">
-          {menuItems.map(item => {
-            const Icon = item.icon;
-            const isActive = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                className={`sidebar-link ${isActive ? 'active' : ''}`}
-                onClick={() => setActiveTab(item.id)}
-              >
-                <Icon size={18} />
-                <div style={{ display: 'flex', flexDirection: 'column' }}>
-                  <span>{item.label}</span>
-                  <span style={{ fontSize: '10px', opacity: 0.6, fontWeight: 'normal' }}>{item.desc}</span>
-                </div>
-              </button>
-            );
-          })}
+          <div className="sidebar-link active" style={{ cursor: 'default' }}>
+            <Shield size={18} />
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
+              <span>Unified Command</span>
+              <span style={{ fontSize: '10px', opacity: 0.6, fontWeight: 'normal' }}>Single Operational Workflow</span>
+            </div>
+          </div>
+          
+          <div style={{ padding: '16px 12px', fontSize: '11px', color: 'var(--color-text-secondary)' }}>
+            <div style={{ fontWeight: 'bold', marginBottom: '8px', textTransform: 'uppercase' }}>Workflow Sequence</div>
+            <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <li>📍 1. Select Location</li>
+              <li>📊 2. Historical Intelligence</li>
+              <li>⚡ 3. Forecast Assessment</li>
+              <li>🔮 4. Forecast Explanation</li>
+              <li>🔥 5. Citywide Context</li>
+            </ul>
+          </div>
         </nav>
 
         <div className="sidebar-footer">
           <div>CYCLE: {new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</div>
-          <div>v3.0.0-PRO</div>
+          <div>v4.0.0-UNIFIED</div>
         </div>
       </aside>
 
@@ -60,10 +51,10 @@ export default function MainLayout({ activeTab, setActiveTab, isBackendConnected
         <header className="top-navbar">
           <div className="navbar-title-container">
             <h1 className="navbar-title">
-              {menuItems.find(i => i.id === activeTab)?.label.toUpperCase()}
+              UNIFIED OPERATIONS COMMAND
             </h1>
             <span className="navbar-subtitle">
-              EDIS Enforcement Decision Intelligence System
+              EDIS: Spatial-Temporal Parking Enforcement Command
             </span>
           </div>
           <div className="system-status">

@@ -1,21 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import MainLayout from './layouts/MainLayout';
 import CommandCenter from './pages/CommandCenter';
-import HotspotIntelligence from './pages/HotspotIntelligence';
-import ResourceCommand from './pages/ResourceCommand';
-import PredictiveRisk from './pages/PredictiveRisk';
-import LiveAnalysis from './pages/LiveAnalysis';
 
 import {
   fetchBriefing,
   fetchHotspots,
-  fetchStations,
-  fetchAllocations,
-  fetchRisk,
   fetchCityBriefing,
   MOCK_BRIEFING,
-  MOCK_HOTSPOTS,
-  MOCK_STATIONS
+  MOCK_HOTSPOTS
 } from './services/api';
 
 export default function App() {
@@ -23,24 +15,23 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [isBackendConnected, setIsBackendConnected] = useState(true);
 
+  // Global Environment States
+  const [selectedHour, setSelectedHour] = useState(12); // Noon default
+  const [selectedWeather, setSelectedWeather] = useState('Sunny');
+
   // Shared Data States
-  const [briefingData, setBriefingData] = useState(MOCK_BRIEFING);
-  const [cityBriefing, setCityBriefing] = useState(MOCK_BRIEFING);
-  const [hotspots, setHotspots] = useState(MOCK_HOTSPOTS);
-  const [stations, setStations] = useState(MOCK_STATIONS);
-  const [allocations, setAllocations] = useState(MOCK_BRIEFING.active_allocations);
-  const [riskData, setRiskData] = useState([]);
+  const [briefingData, setBriefingData] = useState(null);
+  const [cityBriefing, setCityBriefing] = useState(null);
+  const [hotspots, setHotspots] = useState([]);
 
   // Selection state shared between CommandCenter map and other screens
   const [selectedHotspot, setSelectedHotspot] = useState(null);
 
-  // Load telemetry data on mount
+  // Probe backend on mount
   useEffect(() => {
-    async function loadTelemetry() {
-      setLoading(true);
+    async function probeBackend() {
       try {
-        // Probe endpoint to determine server connection status
-        const testRes = await fetch('http://localhost:8000/api/briefing');
+        const testRes = await fetch('http://127.0.0.1:8000/api/briefing');
         if (testRes.ok) {
           setIsBackendConnected(true);
         } else {
@@ -49,56 +40,48 @@ export default function App() {
       } catch (err) {
         setIsBackendConnected(false);
       }
+    }
+    probeBackend();
+  }, []);
 
-      // Load data (endpoints fall back to mocks internally on network error)
-      const [briefing, hs, stat, alloc, rsk, cb] = await Promise.all([
-        fetchBriefing(),
-        fetchHotspots(),
-        fetchStations(),
-        fetchAllocations(),
-        fetchRisk(),
-        fetchCityBriefing()
+  // Define data load helper
+  const loadTelemetry = async () => {
+    try {
+      const params = { hour: selectedHour, weather: selectedWeather };
+      const [briefing, hs, cb] = await Promise.all([
+        fetchBriefing(params),
+        fetchHotspots(params),
+        fetchCityBriefing(params)
       ]);
 
       setBriefingData(briefing);
       setCityBriefing(cb);
       setHotspots(hs);
-      setStations(stat);
-      setAllocations(alloc);
-      setRiskData(rsk);
 
+      // Try to preserve selection if possible, otherwise set first
       if (hs.length > 0) {
-        setSelectedHotspot(hs[0]);
+        setSelectedHotspot(prev => {
+          if (!prev) return hs[0];
+          const matched = hs.find(h => h.police_station === prev.police_station);
+          return matched || hs[0];
+        });
       }
+    } catch (err) {
+      console.error("Failed to load telemetry:", err);
+    }
+  };
+
+  // Reload when environment parameters change
+  useEffect(() => {
+    async function init() {
+      setLoading(true);
+      await loadTelemetry();
       setLoading(false);
     }
+    init();
+  }, [selectedHour, selectedWeather]);
 
-    loadTelemetry();
-  }, []);
 
-  if (loading) {
-    return (
-      <div 
-        style={{ 
-          display: 'flex', 
-          flexDirection: 'column', 
-          alignItems: 'center', 
-          justifyContent: 'center', 
-          height: '100vh',
-          backgroundColor: '#F8FAFC',
-          fontFamily: "'Inter', sans-serif"
-        }}
-      >
-        <div className="loading-spinner" />
-        <div style={{ marginTop: '16px', fontWeight: 'bold', color: 'var(--color-primary)' }}>
-          EDIS PLATFORM ONLINE
-        </div>
-        <div style={{ fontSize: '12px', color: 'var(--color-text-secondary)', marginTop: '4px' }}>
-          Loading operational intelligence...
-        </div>
-      </div>
-    );
-  }
 
   return (
     <MainLayout 
@@ -106,38 +89,66 @@ export default function App() {
       setActiveTab={setActiveTab} 
       isBackendConnected={isBackendConnected}
     >
-      {activeTab === 'CommandCenter' && (
-        <CommandCenter
-          briefingData={briefingData}
-          cityBriefing={cityBriefing}
-          hotspots={hotspots}
-          stations={stations}
-          allocations={allocations}
-          selectedHotspot={selectedHotspot}
-          onSelectHotspot={setSelectedHotspot}
-          onNavigateToTab={setActiveTab}
-        />
-      )}
+      {/* ⚙️ OPERATIONAL CONTROLLER BANNER */}
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        padding: '10px 16px',
+        backgroundColor: '#FFFFFF',
+        border: '1px solid var(--border-color)',
+        borderRadius: '6px',
+        marginBottom: '16px',
+        boxShadow: 'var(--shadow-sm)',
+        gap: '12px'
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <span style={{ fontSize: '13px', fontWeight: 'bold', color: 'var(--color-primary)' }}>
+            ⚙️ Spatial-Temporal Intelligence Engine
+          </span>
+          <span style={{ fontSize: '11px', color: 'var(--color-text-secondary)', backgroundColor: 'var(--bg-app)', padding: '2px 6px', borderRadius: '4px' }}>
+            Dataset-Derived Priorities
+          </span>
+        </div>
+        
+        <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
+          {/* Hour Selector */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <span style={{ fontSize: '11px', color: 'var(--color-text-secondary)', fontWeight: '500' }}>Time Window:</span>
+            <select 
+              value={selectedHour} 
+              onChange={(e) => setSelectedHour(parseInt(e.target.value))}
+              style={{
+                padding: '4px 8px',
+                borderRadius: '4px',
+                border: '1px solid var(--border-color)',
+                fontSize: '11px',
+                fontWeight: 'bold',
+                backgroundColor: '#F8FAFC',
+                color: 'var(--color-text)'
+              }}
+            >
+              <option value={8}>Morning Peak (08:00)</option>
+              <option value={13}>Midday (13:00)</option>
+              <option value={18}>Evening Peak (18:00)</option>
+              <option value={23}>Night Shift (23:00)</option>
+            </select>
+          </div>
+        </div>
+      </div>
 
-      {activeTab === 'HotspotIntelligence' && (
-        <HotspotIntelligence
-          hotspots={hotspots}
-          selectedHotspot={selectedHotspot}
-          onSelectHotspot={setSelectedHotspot}
-        />
-      )}
-
-      {activeTab === 'ResourceCommand' && (
-        <ResourceCommand />
-      )}
-
-      {activeTab === 'PredictiveRisk' && (
-        <PredictiveRisk />
-      )}
-
-      {activeTab === 'LiveAnalysis' && (
-        <LiveAnalysis />
-      )}
+      <CommandCenter
+        briefingData={briefingData}
+        cityBriefing={cityBriefing}
+        hotspots={hotspots}
+        selectedHotspot={selectedHotspot}
+        onSelectHotspot={setSelectedHotspot}
+        onNavigateToTab={setActiveTab}
+        selectedHour={selectedHour}
+        selectedWeather={selectedWeather}
+        onRefreshData={loadTelemetry}
+      />
     </MainLayout>
   );
 }
+

@@ -1,0 +1,9 @@
+- [x] Update side navigation in `MainLayout.jsx` to use Indian policing terms and the new menu items.
+- [x] Refactor `App.jsx` to manage the renamed pages/tabs.
+- [x] Refactor map markers and tooltips in `HotspotMap.jsx` to show Red/Orange/Blue risk levels and evidence-based statistics.
+- [x] Redesign `CommandCenter.jsx` into the "Operational Briefing" home page with cycles and attention-flagged cards.
+- [x] Redesign `HotspotIntelligence.jsx` into the "Priority Locations" page.
+- [x] Redesign `ResourceCommand.jsx` into the "Resource Planning" page.
+- [x] Redesign `PredictiveRisk.jsx` into the "Decision Traceability" page.
+- [x] Redesign `LiveAnalysis.jsx` into the "Scenario Simulator" page.
+- [x] Final visual check & compile verification.

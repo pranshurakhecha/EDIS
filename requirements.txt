@@ -1,0 +1,6 @@
+lightgbm==4.6.0
+numpy==2.5.0
+pandas==3.0.3
+pulp==3.3.2
+scikit_learn==1.9.0
+xgboost==3.3.0

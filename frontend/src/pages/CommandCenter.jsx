@@ -40,11 +40,15 @@ export default function CommandCenter({
   const [forecastData, setForecastData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [mapNoiseFilter, setMapNoiseFilter] = useState('Top 25'); // 'Top 10', 'Top 25', 'Top 50', 'All'
+  const [isMapExpanded, setIsMapExpanded] = useState(false);
+  const [detailLevel, setDetailLevel] = useState('1'); // '1' = Overview, '2' = Density, '3' = Hubs, '4' = Detailed
 
   // Load location analysis details when selectedSector, hour, or weather changes
   useEffect(() => {
     async function loadAnalysis() {
       if (!selectedSector) return;
+      setIntelData(null);
+      setForecastData(null);
       setLoading(true);
       try {
         const [data, forecast] = await Promise.all([
@@ -70,6 +74,11 @@ export default function CommandCenter({
     }
     loadAnalysis();
   }, [selectedSector, selectedHour, selectedWeather]);
+  
+  // Reset detail level to L1 Overview when selection changes to keep map transitions lag-free
+  useEffect(() => {
+    setDetailLevel('1');
+  }, [selectedSector]);
 
   const handleSelectCoordinate = (lat, lng) => {
     // Avoid coordinate snapping unless implementing coordinate-based sector simulation
@@ -372,7 +381,13 @@ export default function CommandCenter({
               return (
                 <div 
                   key={idx} 
-                  onClick={() => onSelectSector(h)}
+                  onClick={() => {
+                    const fullSector = hotspots.find(sec => 
+                      Math.abs(parseFloat(sec.lat_round) - parseFloat(h.lat_round)) < 0.001 &&
+                      Math.abs(parseFloat(sec.lon_round) - parseFloat(h.lon_round)) < 0.001
+                    );
+                    onSelectSector(fullSector || h);
+                  }}
                   style={{ 
                     flex: '0 0 auto',
                     minWidth: '220px',
@@ -420,7 +435,7 @@ export default function CommandCenter({
       </section>
  
       {/* SECTION 3: Interactive Intelligence Map */}
-      <section className="card" style={{ padding: '0', height: '550px', position: 'relative', overflow: 'hidden' }}>
+      <section className="card" style={{ padding: '0', height: isMapExpanded ? '800px' : '550px', position: 'relative', overflow: 'hidden', transition: 'height 0.3s ease' }}>
         <HotspotMap
           hotspots={filteredHotspots}
           selectedHotspot={selectedSector}
@@ -429,6 +444,10 @@ export default function CommandCenter({
           onSelectCoordinate={handleSelectCoordinate}
           mapNoiseFilter={mapNoiseFilter}
           onMapNoiseFilterChange={setMapNoiseFilter}
+          isMapExpanded={isMapExpanded}
+          onToggleExpand={() => setIsMapExpanded(!isMapExpanded)}
+          detailLevel={detailLevel}
+          setDetailLevel={setDetailLevel}
         />
         {loading && (
           <div style={{

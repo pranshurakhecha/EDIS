@@ -383,7 +383,10 @@ class ForecastEngine:
                 max_win_val = c
                 max_win = win
                 
-        confidence_label = "HIGH" if (prob_val >= 0.8 or prob_val <= 0.2) else "MEDIUM" if (prob_val >= 0.6 or prob_val <= 0.4) else "LOW"
+        if eligible:
+            confidence_label = "HIGH" if (prob_val >= 0.8 or prob_val <= 0.2) else "MEDIUM" if (prob_val >= 0.6 or prob_val <= 0.4) else "LOW"
+        else:
+            confidence_label = intel.get("forecast_readiness", {}).get("evidence_quality", "LOW")
         
         res_dict["operational_brief"] = {
             "priority": priority,

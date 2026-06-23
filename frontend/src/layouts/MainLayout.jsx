@@ -14,7 +14,7 @@ export default function MainLayout({ activeTab, isBackendConnected, children }) 
         <div className="sidebar-header">
           <div className="sidebar-title">
             <Radio className="animate-pulse" style={{ color: '#E11D48', marginRight: '4px' }} size={20} />
-            <span>EDIS OPERATIONS</span>
+            <span>EDIS</span>
           </div>
           <div className="sidebar-subtitle">Traffic Command Center</div>
         </div>
@@ -54,7 +54,7 @@ export default function MainLayout({ activeTab, isBackendConnected, children }) 
               UNIFIED OPERATIONS COMMAND
             </h1>
             <span className="navbar-subtitle">
-              EDIS: Spatial-Temporal Parking Enforcement Command
+              EDIS
             </span>
           </div>
           <div className="system-status">

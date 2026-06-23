@@ -59,7 +59,7 @@ export default function App() {
       setCityBriefing(cb);
       setHotspots(hs);
 
-      // Try to preserve selection if possible, otherwise set first
+      // Reset selection when loading new telemetry to prevent cross-window state pollution
       if (hs.length > 0) {
         setSelectedSector(prev => {
           if (prev === null) {
@@ -69,9 +69,13 @@ export default function App() {
             }
             return null;
           }
+          // Verify if the previously selected sector is actually active in the new window list
           const matched = hs.find(h => h.police_station === prev.police_station);
+          // If not active in this window, reset to the first active hotspot of the new window
           return matched || hs[0];
         });
+      } else {
+        setSelectedSector(null);
       }
     } catch (err) {
       console.error("Failed to load telemetry:", err);
